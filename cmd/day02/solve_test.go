@@ -23,4 +23,22 @@ func TestSolveA(t *testing.T) {
 }
 
 func TestSolveB(t *testing.T) {
+	cases := map[string]int{
+		"rybryb":             32,
+		"vrvbvg":             33,
+		"groovyyoyo":         55,
+		"roygbvroygbvroygbv": 103,
+	}
+	for inp, want := range cases {
+		t.Run(inp, func(t *testing.T) {
+			got, err := solveB(inp)
+			if err != nil {
+				t.Fatalf("solveB: %v", err)
+			}
+			if got != want {
+				t.Errorf("solveB = %d, expected %d", got, want)
+			}
+		})
+	}
+
 }
