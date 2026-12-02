@@ -37,20 +37,12 @@ func computeDistance(locs []int) int {
 	return distance
 }
 
-func solveA(input string) (int, error) {
+func solve(input string) (int, int, error) {
 	locations, err := colorIndices(strings.TrimSpace(input))
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	distance := computeDistance(locations)
-	return distance, nil
-}
-
-func solveB(input string) (int, error) {
-	locations, err := colorIndices(strings.TrimSpace(input))
-	if err != nil {
-		return 0, err
-	}
 	last := 6 // red
 	for _, val := range locations {
 		// filter 0, doesn't update since it's red
@@ -58,5 +50,5 @@ func solveB(input string) (int, error) {
 			last = val
 		}
 	}
-	return 6*(len(locations)-1) + last, nil
+	return distance, 6*(len(locations)-1) + last, nil
 }

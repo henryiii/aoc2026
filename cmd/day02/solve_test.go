@@ -11,7 +11,7 @@ func TestSolveA(t *testing.T) {
 	}
 	for inp, want := range cases {
 		t.Run(inp, func(t *testing.T) {
-			got, err := solveA(inp)
+			got, _, err := solve(inp)
 			if err != nil {
 				t.Fatalf("solveA: %v", err)
 			}
@@ -31,7 +31,7 @@ func TestSolveB(t *testing.T) {
 	}
 	for inp, want := range cases {
 		t.Run(inp, func(t *testing.T) {
-			got, err := solveB(inp)
+			_, got, err := solve(inp)
 			if err != nil {
 				t.Fatalf("solveB: %v", err)
 			}

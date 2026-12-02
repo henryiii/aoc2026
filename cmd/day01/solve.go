@@ -36,30 +36,21 @@ func sortedKeysByValue(counts map[int]int) []int {
 	return keys
 }
 
-func solveA(input string) (int, error) {
+func solve(input string) (int, int, error) {
 	counts, err := makeCounts(input)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	keys := sortedKeysByValue(counts)
-	prod := 1
+	prodA := 1
 	for _, key := range keys[:3] {
-		prod *= key
+		prodA *= key
 	}
 
-	return prod, nil
-}
-
-func solveB(input string) (int, error) {
-	counts, err := makeCounts(input)
-	if err != nil {
-		return 0, err
-	}
-	keys := sortedKeysByValue(counts)
-	prod := 1
+	prodB := 1
 	for _, key := range keys[len(keys)-3:] {
-		prod *= key
+		prodB *= key
 	}
 
-	return prod, nil
+	return prodA, prodB, nil
 }
