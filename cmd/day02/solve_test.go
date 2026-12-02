@@ -4,6 +4,8 @@ import "testing"
 
 func TestSolveA(t *testing.T) {
 	cases := map[string]int{
+		"":       0,
+		"rr":     12,
 		"obbvb":  16,
 		"roygbv": 11,
 		"vbgyor": 30,
@@ -24,6 +26,8 @@ func TestSolveA(t *testing.T) {
 
 func TestSolveB(t *testing.T) {
 	cases := map[string]int{
+		"":                   0,
+		"rr":                 12,
 		"rybryb":             32,
 		"vrvbvg":             33,
 		"groovyyoyo":         55,

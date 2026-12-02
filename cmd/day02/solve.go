@@ -2,53 +2,47 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
-const colors = "roygbv"
+// Each color's position is its distance from the starting red.
+const colors = "oygbvr"
 
-func colorIndices(s string) ([]int, error) {
-	indices := make(map[rune]int, len(colors))
-	for i, ch := range colors {
-		indices[ch] = i
-	}
-	result := make([]int, 0, len(s))
+func colorPositions(s string) ([]int, error) {
+	positions := make([]int, 0, len(s))
 	for _, ch := range s {
-		index, ok := indices[ch]
-		if !ok {
+		index := strings.IndexRune(colors, ch)
+		if index < 0 {
 			return nil, fmt.Errorf("unknown color %q", ch)
 		}
-		result = append(result, index)
+		positions = append(positions, index+1)
 	}
-	return result, nil
+	return positions, nil
 }
 
-func computeDistance(locs []int) int {
+func routeDistance(positions []int) int {
 	distance := 0
-	prev := 0
-	for _, val := range locs {
-		newDist := (val - prev) % 6
-		if newDist <= 0 {
-			newDist += 6
+	previous := len(colors) // red
+	for _, position := range positions {
+		step := position - previous
+		if step <= 0 {
+			step += len(colors)
 		}
-		distance += newDist
-		prev = val
+		distance += step
+		previous = position
 	}
 	return distance
 }
 
 func solve(input string) (int, int, error) {
-	locations, err := colorIndices(strings.TrimSpace(input))
+	positions, err := colorPositions(strings.TrimSpace(input))
 	if err != nil {
 		return 0, 0, err
 	}
-	distance := computeDistance(locations)
-	last := 6 // red
-	for _, val := range locations {
-		// filter 0, doesn't update since it's red
-		if val != 0 && val < last {
-			last = val
-		}
+	if len(positions) == 0 {
+		return 0, 0, nil
 	}
-	return distance, 6*(len(locations)-1) + last, nil
+	fullTurns := len(positions) - 1
+	return routeDistance(positions), fullTurns*len(colors) + slices.Min(positions), nil
 }
