@@ -1,0 +1,26 @@
+package main
+
+import "testing"
+
+func TestSolveA(t *testing.T) {
+	cases := map[string]int{
+		"obbvb":  16,
+		"roygbv": 11,
+		"vbgyor": 30,
+		"vvvvvv": 35,
+	}
+	for inp, want := range cases {
+		t.Run(inp, func(t *testing.T) {
+			got, err := solveA(inp)
+			if err != nil {
+				t.Fatalf("solveA: %v", err)
+			}
+			if got != want {
+				t.Errorf("solveA = %d, expected %d", got, want)
+			}
+		})
+	}
+}
+
+func TestSolveB(t *testing.T) {
+}
