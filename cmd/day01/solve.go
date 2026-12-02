@@ -2,41 +2,30 @@ package main
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 )
 
-// Convert a list of strings to a list of integers
-func parseInts(lines []string) ([]int, error) {
-	numbers := make([]int, len(lines))
-
-	for i, line := range lines {
-		n, err := strconv.Atoi(strings.TrimSpace(line))
-		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", i+1, err)
-		}
-		numbers[i] = n
-	}
-
-	return numbers, nil
-}
-
-func solveA(input string) (int, error) {
-	lines := strings.Split(strings.TrimSpace(input), "\n")
-	ints, err := parseInts(lines)
-	if err != nil {
-		return 0, err
-	}
-	// Starts at 0
+// Make a map of IDs to counts
+func makeCounts(input string) (map[int]int, error) {
 	counts := make(map[int]int)
-
-	for _, value := range ints {
+	for line := range strings.Lines(input) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		value, err := strconv.Atoi(strings.TrimSpace(line))
+		if err != nil {
+			return nil, err
+		}
 		counts[value]++
 	}
+	return counts, nil
+}
 
+// Sorted keys by value
+func sortedKeysByValue(counts map[int]int) []int {
 	keys := slices.Collect(maps.Keys(counts))
 	slices.SortFunc(keys, func(a, b int) int {
 		if order := cmp.Compare(counts[b], counts[a]); order != 0 {
@@ -44,7 +33,15 @@ func solveA(input string) (int, error) {
 		}
 		return cmp.Compare(a, b)
 	})
+	return keys
+}
 
+func solveA(input string) (int, error) {
+	counts, err := makeCounts(input)
+	if err != nil {
+		return 0, err
+	}
+	keys := sortedKeysByValue(counts)
 	prod := 1
 	for _, key := range keys[:3] {
 		prod *= key
@@ -54,26 +51,11 @@ func solveA(input string) (int, error) {
 }
 
 func solveB(input string) (int, error) {
-	lines := strings.Split(strings.TrimSpace(input), "\n")
-	ints, err := parseInts(lines)
+	counts, err := makeCounts(input)
 	if err != nil {
 		return 0, err
 	}
-	// Starts at 0
-	counts := make(map[int]int)
-
-	for _, value := range ints {
-		counts[value]++
-	}
-
-	keys := slices.Collect(maps.Keys(counts))
-	slices.SortFunc(keys, func(a, b int) int {
-		if order := cmp.Compare(counts[b], counts[a]); order != 0 {
-			return order
-		}
-		return cmp.Compare(a, b)
-	})
-
+	keys := sortedKeysByValue(counts)
 	prod := 1
 	for _, key := range keys[len(keys)-3:] {
 		prod *= key
