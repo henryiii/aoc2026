@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 )
 
@@ -48,47 +46,17 @@ func solveA(input string) (int, error) {
 	return distance, nil
 }
 
-func maxDistance(uniqueKeys []int) int {
-	keys := slices.Clone(uniqueKeys)
-	var best int
-	haveBest := false
-
-	var visit func(pos int)
-	visit = func(pos int) {
-		if pos == len(keys) {
-			distance := computeDistance(keys)
-			if !haveBest || distance > best {
-				best = distance
-				haveBest = true
-			}
-			return
-		}
-
-		for i := pos; i < len(keys); i++ {
-			keys[pos], keys[i] = keys[i], keys[pos]
-			visit(pos + 1)
-			keys[pos], keys[i] = keys[i], keys[pos]
-		}
-	}
-
-	visit(0)
-	return best
-}
-
 func solveB(input string) (int, error) {
 	locations, err := colorIndices(strings.TrimSpace(input))
 	if err != nil {
 		return 0, err
 	}
-	counts := make(map[int]int)
+	last := 6 // red
 	for _, val := range locations {
-		counts[val]++
+		// filter 0, doesn't update since it's red
+		if val != 0 && val < last {
+			last = val
+		}
 	}
-	distance := 0
-	for key := range counts {
-		distance += 6 * (counts[key] - 1)
-	}
-	uniqueKeys := slices.Collect(maps.Keys(counts))
-	distance += maxDistance(uniqueKeys)
-	return distance, nil
+	return 6*(len(locations)-1) + last, nil
 }
