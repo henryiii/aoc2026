@@ -52,3 +52,32 @@ func solveA(input string) (int, error) {
 
 	return prod, nil
 }
+
+func solveB(input string) (int, error) {
+	lines := strings.Split(strings.TrimSpace(input), "\n")
+	ints, err := parseInts(lines)
+	if err != nil {
+		return 0, err
+	}
+	// Starts at 0
+	counts := make(map[int]int)
+
+	for _, value := range ints {
+		counts[value]++
+	}
+
+	keys := slices.Collect(maps.Keys(counts))
+	slices.SortFunc(keys, func(a, b int) int {
+		if order := cmp.Compare(counts[b], counts[a]); order != 0 {
+			return order
+		}
+		return cmp.Compare(a, b)
+	})
+
+	prod := 1
+	for _, key := range keys[len(keys)-3:] {
+		prod *= key
+	}
+
+	return prod, nil
+}

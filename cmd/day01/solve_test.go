@@ -26,6 +26,7 @@ const inp = `
 76
 `
 const ans_a = 186276
+const ans_b = 193050
 
 func TestSolveA(t *testing.T) {
 	res_a, err := solveA(inp)
@@ -34,5 +35,15 @@ func TestSolveA(t *testing.T) {
 	}
 	if res_a != ans_a {
 		t.Errorf("solveA = %d, expected %d", res_a, ans_a)
+	}
+}
+
+func TestSolveB(t *testing.T) {
+	res_b, err := solveB(inp)
+	if err != nil {
+		t.Fatalf("solveB: %v", err)
+	}
+	if res_b != ans_b {
+		t.Errorf("solveB = %d, expected %d", res_b, ans_b)
 	}
 }
