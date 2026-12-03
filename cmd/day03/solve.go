@@ -10,10 +10,9 @@ func findSquares(locations []aoc.Point, pointSet map[aoc.Point]bool) int {
 			if topRight.Row != topLeft.Row {
 				continue
 			}
-			side := topRight.Col - topLeft.Col
-			bottomLeft := aoc.Point{Row: topLeft.Row + side, Col: topLeft.Col}
-			bottomRight := aoc.Point{Row: topLeft.Row + side, Col: topRight.Col}
-			if pointSet[bottomLeft] && pointSet[bottomRight] {
+			side := topRight.Sub(topLeft)
+			down := side.Perp()
+			if pointSet[topLeft.Add(down)] && pointSet[topRight.Add(down)] {
 				total++
 			}
 		}
@@ -25,11 +24,10 @@ func findRotSquares(locations []aoc.Point, pointSet map[aoc.Point]bool) int {
 	total := 0
 	for i, p := range locations {
 		for _, q := range locations[i+1:] {
-			dr, dc := q.Row-p.Row, q.Col-p.Col
+			d := q.Sub(p)
 			for _, sign := range []int{-1, 1} {
-				r := aoc.Point{Row: p.Row - sign*dc, Col: p.Col + sign*dr}
-				s := aoc.Point{Row: q.Row - sign*dc, Col: q.Col + sign*dr}
-				if pointSet[r] && pointSet[s] {
+				perp := d.Perp().Scale(sign)
+				if pointSet[p.Add(perp)] && pointSet[q.Add(perp)] {
 					total++
 				}
 			}

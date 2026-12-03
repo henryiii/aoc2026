@@ -8,6 +8,23 @@ type Point struct {
 	Row, Col int
 }
 
+func (p Point) Add(other Point) Point {
+	return Point{Row: p.Row + other.Row, Col: p.Col + other.Col}
+}
+
+func (p Point) Sub(other Point) Point {
+	return Point{Row: p.Row - other.Row, Col: p.Col - other.Col}
+}
+
+func (p Point) Scale(n int) Point {
+	return Point{Row: p.Row * n, Col: p.Col * n}
+}
+
+// Perp returns p rotated 90° clockwise: (dr, dc) becomes (dc, -dr).
+func (p Point) Perp() Point {
+	return Point{Row: p.Col, Col: -p.Row}
+}
+
 func ParseGrid(input string) Grid {
 	var g Grid
 	for line := range strings.Lines(input) {
