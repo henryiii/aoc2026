@@ -6,6 +6,10 @@ import (
 
 type Grid [][]byte
 
+type Point struct {
+	Row, Col int
+}
+
 func ParseGrid(input string) Grid {
 	var g Grid
 	for line := range strings.Lines(input) {
@@ -30,12 +34,12 @@ func (g Grid) At(row, col int) (byte, bool) {
 	return g[row][col], true
 }
 
-func (g Grid) FindAll(target byte) [][2]int {
-	var results [][2]int
+func (g Grid) FindAll(target byte) []Point {
+	var results []Point
 	for row := 0; row < len(g); row++ {
 		for col := 0; col < len(g[row]); col++ {
 			if g[row][col] == target {
-				results = append(results, [2]int{row, col})
+				results = append(results, Point{Row: row, Col: col})
 			}
 		}
 	}

@@ -69,16 +69,82 @@ func TestSolve(t *testing.T) {
 	#####`: 30,
 	}
 
+	inpB := map[string]int{
+		`
+	#...#
+	.....
+	.....
+	.....
+	#...#
+	`: 1,
+		`
+	.#...
+	....#
+	.....
+	#....
+	...#.`: 1,
+		`
+	..#..
+	.....
+	#...#
+	.....
+	..#..`: 1,
+		`
+	....#..
+	.......
+	#......
+	.......
+	......#
+	.......
+	..#....`: 1,
+		`
+	#..#..#
+	.......
+	.......
+	#..#..#
+	.......
+	.......
+	#..#..#`: 6,
+		`
+	..#....
+	....#..
+	.#....#
+	...#...
+	#....#.
+	..#....
+	....#..`: 6,
+		`
+	#.###
+	.##.#
+	##.##
+	.#.#.
+	.##.#`: 5,
+		`
+	#######
+	#######
+	#######
+	#######
+	#######
+	#######
+	#######`: 196,
+	}
+
 	for inp, wantA := range inpA {
-		gotA, gotB, err := solve(inp)
+		gotA, _, err := solve(inp)
 		if err != nil {
 			t.Fatalf("solve: %v", err)
 		}
 		if gotA != wantA {
 			t.Errorf("%s\nsolveA = %d, expected %d", inp, gotA, wantA)
 		}
-		if gotB != 0 {
-			t.Errorf("solveB = %d, expected %d", gotB, wantB)
+	}
+	for inp, wantB := range inpB {
+		_, gotB, err := solve(inp)
+		if err != nil {
+			t.Fatalf("solve: %v", err)
+		}
+		if gotB != wantB {
+			t.Errorf("%s\nsolveB = %d, expected %d", inp, gotB, wantB)
 		}
 	}
 }
