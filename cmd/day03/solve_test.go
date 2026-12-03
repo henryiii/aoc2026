@@ -2,8 +2,6 @@ package main
 
 import "testing"
 
-const wantB = 0
-
 func TestSolve(t *testing.T) {
 	inpA := map[string]int{`
 	#...#

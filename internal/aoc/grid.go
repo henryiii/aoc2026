@@ -1,8 +1,6 @@
 package aoc
 
-import (
-	"strings"
-)
+import "strings"
 
 type Grid [][]byte
 
@@ -34,11 +32,12 @@ func (g Grid) At(row, col int) (byte, bool) {
 	return g[row][col], true
 }
 
+// FindAll returns matching points in row-major order.
 func (g Grid) FindAll(target byte) []Point {
 	var results []Point
-	for row := 0; row < len(g); row++ {
-		for col := 0; col < len(g[row]); col++ {
-			if g[row][col] == target {
+	for row, cells := range g {
+		for col, cell := range cells {
+			if cell == target {
 				results = append(results, Point{Row: row, Col: col})
 			}
 		}
