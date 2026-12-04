@@ -69,10 +69,11 @@ func shortestPeriod(sequence []Color) int {
 
 func solve(input string) (int, int, error) {
 	sum := 0
+	var combined strings.Builder
 	for line := range strings.Lines(strings.TrimSpace(input)) {
-		sum += solveLine(strings.TrimSpace(line))
+		line = strings.TrimSpace(line)
+		sum += solveLine(line)
+		combined.WriteString(line)
 	}
-	noNewLines := strings.ReplaceAll(strings.TrimSpace(input), "\n", "")
-	longest := solveLine(noNewLines)
-	return sum, longest, nil
+	return sum, solveLine(combined.String()), nil
 }
