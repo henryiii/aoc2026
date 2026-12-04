@@ -34,12 +34,12 @@ func reverseColors(colors map[Color]rune) map[rune]Color {
 	return reversed
 }
 
-func solveLine(line string) (int, error) {
+func solveLine(line string) int {
 	sequence := []Color{}
 	for _, r := range line {
 		sequence = append(sequence, colorsByRune[r])
 	}
-	return shortestPeriod(sequence), nil
+	return shortestPeriod(sequence)
 }
 
 func shortestPeriod(sequence []Color) int {
@@ -70,13 +70,9 @@ func shortestPeriod(sequence []Color) int {
 func solve(input string) (int, int, error) {
 	sum := 0
 	for line := range strings.Lines(strings.TrimSpace(input)) {
-		val, err := solveLine(strings.TrimSpace(line))
-		if err != nil {
-			return 0, 0, err
-		}
-		sum += val
+		sum += solveLine(strings.TrimSpace(line))
 	}
 	noNewLines := strings.ReplaceAll(strings.TrimSpace(input), "\n", "")
-	longest, _ := solveLine(noNewLines)
+	longest := solveLine(noNewLines)
 	return sum, longest, nil
 }
