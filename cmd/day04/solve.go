@@ -76,5 +76,7 @@ func solve(input string) (int, int, error) {
 		}
 		sum += val
 	}
-	return sum, 0, nil
+	noNewLines := strings.ReplaceAll(strings.TrimSpace(input), "\n", "")
+	longest, _ := solveLine(noNewLines)
+	return sum, longest, nil
 }

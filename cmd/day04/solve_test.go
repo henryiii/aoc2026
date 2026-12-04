@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-const inp = `
+const inpA = `
 rgbrgbrgbr
 ?rv
 o??v???y
@@ -10,16 +10,36 @@ o??v???y
 ??b?????
 ???`
 
+const inpB = `
+rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r`
+
 const wantA = 16
-const wantB = 0
+const wantB = 16
 
 func TestSolve(t *testing.T) {
-	gotA, gotB, err := solve(inp)
+	gotA, _, err := solve(inpA)
 	if err != nil {
-		t.Fatalf("solve: %v", err)
+		t.Fatalf("solveA: %v", err)
 	}
 	if gotA != wantA {
 		t.Errorf("solveA = %d, expected %d", gotA, wantA)
+	}
+	_, gotB, err := solve(inpB)
+	if err != nil {
+		t.Fatalf("solveB: %v", err)
 	}
 	if gotB != wantB {
 		t.Errorf("solveB = %d, expected %d", gotB, wantB)
