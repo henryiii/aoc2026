@@ -2,58 +2,19 @@ package main
 
 import "strings"
 
-type Color int
-
-const (
-	unknown Color = iota // first makes it 0, which is the default on lookup
-	red
-	orange
-	yellow
-	green
-	blue
-	violet
-)
-
-var colors = map[Color]rune{
-	unknown: '?',
-	red:     'r',
-	orange:  'o',
-	yellow:  'y',
-	green:   'g',
-	blue:    'b',
-	violet:  'v',
-}
-
-var colorsByRune = reverseColors(colors)
-
-func reverseColors(colors map[Color]rune) map[rune]Color {
-	reversed := make(map[rune]Color, len(colors))
-	for color, r := range colors {
-		reversed[r] = color
-	}
-	return reversed
-}
-
-func solveLine(line string) int {
-	sequence := []Color{}
-	for _, r := range line {
-		sequence = append(sequence, colorsByRune[r])
-	}
-	return shortestPeriod(sequence)
-}
-
-func shortestPeriod(sequence []Color) int {
+func shortestPeriod(sequence string) int {
 	for period := 1; period <= len(sequence); period++ {
-		slots := make(map[int]Color)
+		slots := make([]byte, period)
 		fits := true
 
-		for i, color := range sequence {
-			if color == unknown {
+		for i := range len(sequence) {
+			color := sequence[i]
+			if color == '?' {
 				continue
 			}
 
 			slot := i % period
-			if previous, ok := slots[slot]; ok && previous != color {
+			if previous := slots[slot]; previous != 0 && previous != color {
 				fits = false
 				break
 			}
@@ -72,8 +33,8 @@ func solve(input string) (int, int, error) {
 	var combined strings.Builder
 	for line := range strings.Lines(strings.TrimSpace(input)) {
 		line = strings.TrimSpace(line)
-		sum += solveLine(line)
+		sum += shortestPeriod(line)
 		combined.WriteString(line)
 	}
-	return sum, solveLine(combined.String()), nil
+	return sum, shortestPeriod(combined.String()), nil
 }
