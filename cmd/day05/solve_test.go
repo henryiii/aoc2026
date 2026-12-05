@@ -5,7 +5,7 @@ import "testing"
 const inp = "[9] [*9] [/2] [1->9] [oct] [bksp]"
 
 const wantA = 4268
-const wantB = 0
+const wantB = 35332647
 
 func TestSolve(t *testing.T) {
 	gotA, gotB, err := solve(inp)

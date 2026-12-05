@@ -62,6 +62,13 @@ func solve(input string) (int, int, error) {
 		}
 	}
 
+	sum := computeSum3(buttons)
+	inf_sum := computeInfSum(buttons)
+
+	return sum, inf_sum, nil
+}
+
+func computeSum3(buttons []Op) int {
 	values := map[int]bool{}
 
 	for button1 := range buttons {
@@ -89,8 +96,25 @@ func solve(input string) (int, int, error) {
 	for value := range values {
 		sum += value
 	}
+	return sum
+}
 
-	return sum, 0, nil
+func computeInfSum(buttons []Op) int {
+	values := map[int]bool{}
+	return computeRecursiveSum(buttons, values, 0)
+}
+
+func computeRecursiveSum(buttons []Op, values map[int]bool, value int) int {
+	if value > 9999 || values[value] {
+		return 0
+	}
+	values[value] = true
+
+	sum := value
+	for _, button := range buttons {
+		sum += computeRecursiveSum(buttons, values, button.Compute(value))
+	}
+	return sum
 }
 
 func tokenToOp(token string) Op {
