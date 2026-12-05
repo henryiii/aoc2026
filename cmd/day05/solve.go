@@ -71,16 +71,14 @@ func solve(input string) (int, int, error) {
 func computeSum3(buttons []Op) int {
 	values := map[int]bool{}
 
-	for button1 := range buttons {
-		for button2 := range buttons {
-			for button3 := range buttons {
-				result := 0
-				result = buttons[button1].Compute(result)
-				values[result] = true
-				result = buttons[button2].Compute(result)
-				values[result] = true
-				result = buttons[button3].Compute(result)
-				values[result] = true
+	for _, first := range buttons {
+		afterFirst := first.Compute(0)
+		values[afterFirst] = true
+		for _, second := range buttons {
+			afterSecond := second.Compute(afterFirst)
+			values[afterSecond] = true
+			for _, third := range buttons {
+				values[third.Compute(afterSecond)] = true
 			}
 		}
 	}
