@@ -10,6 +10,10 @@ import (
 	"strings"
 )
 
+// We are using a variant-like structure here.
+// Based on https://kevinmorio.com/posts/2023/02/26/variant-types-in-go-with-type-constraints.html
+// Another option would be to store a list of functors.
+
 type Append int                 // [A]
 type Multiply int               // [*A]
 type Divide int                 // [/A]
