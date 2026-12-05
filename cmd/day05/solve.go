@@ -1,7 +1,11 @@
 package main
 
 import (
+	"context"
+	"log/slog"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -83,12 +87,11 @@ func computeSum3(buttons []Op) int {
 		}
 	}
 
-	// Debug printout of all seen values
-	// keys := slices.Collect(maps.Keys(seen))
-	// slices.Sort(keys)
-	// for _, value := range keys {
-	// 	println(value)
-	// }
+	if slog.Default().Enabled(context.Background(), slog.LevelDebug) {
+		for _, value := range slices.Sorted(maps.Keys(seen)) {
+			slog.Debug("Reached value", "value", value)
+		}
+	}
 
 	sum := 0
 	for value := range seen {
