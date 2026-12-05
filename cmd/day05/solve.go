@@ -63,54 +63,55 @@ func solve(input string) (int, int, error) {
 	}
 
 	sum := computeSum3(buttons)
-	inf_sum := computeInfSum(buttons)
+	infSum := computeInfSum(buttons)
 
-	return sum, inf_sum, nil
+	return sum, infSum, nil
 }
 
 func computeSum3(buttons []Op) int {
-	values := map[int]bool{}
+	seen := map[int]bool{}
 
 	for _, first := range buttons {
 		afterFirst := first.Compute(0)
-		values[afterFirst] = true
+		seen[afterFirst] = true
 		for _, second := range buttons {
 			afterSecond := second.Compute(afterFirst)
-			values[afterSecond] = true
+			seen[afterSecond] = true
 			for _, third := range buttons {
-				values[third.Compute(afterSecond)] = true
+				seen[third.Compute(afterSecond)] = true
 			}
 		}
 	}
 
 	// Debug printout of all seen values
-	// keys := slices.Collect(maps.Keys(values))
+	// keys := slices.Collect(maps.Keys(seen))
 	// slices.Sort(keys)
 	// for _, value := range keys {
 	// 	println(value)
 	// }
 
 	sum := 0
-	for value := range values {
+	for value := range seen {
 		sum += value
 	}
 	return sum
 }
 
 func computeInfSum(buttons []Op) int {
-	values := map[int]bool{}
-	return computeRecursiveSum(buttons, values, 0)
+	seen := map[int]bool{}
+	return computeRecursiveSum(buttons, seen, 0)
 }
 
-func computeRecursiveSum(buttons []Op, values map[int]bool, value int) int {
-	if value > 9999 || values[value] {
+func computeRecursiveSum(buttons []Op, seen map[int]bool, value int) int {
+	const maxDisplay = 9999
+	if value > maxDisplay || seen[value] {
 		return 0
 	}
-	values[value] = true
+	seen[value] = true
 
 	sum := value
 	for _, button := range buttons {
-		sum += computeRecursiveSum(buttons, values, button.Compute(value))
+		sum += computeRecursiveSum(buttons, seen, button.Compute(value))
 	}
 	return sum
 }
