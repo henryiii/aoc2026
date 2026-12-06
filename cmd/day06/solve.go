@@ -2,36 +2,40 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
+
+	"github.com/henryiii/aoc2026/internal/aoc"
 )
 
-func process(line string) (int, []int) {
-	parts := strings.Split(line, "-")
-	parts2 := strings.Split(parts[1], ",")
-
-	ends := make([]int, len(parts2))
-	start, _ := strconv.Atoi(parts[0])
-	for i, p := range parts2 {
-		ends[i], _ = strconv.Atoi(p)
-	}
-	return start, ends
-}
-
-func makeConnections(input string) map[int][]int {
+func makeConnections(input string) (map[int][]int, error) {
 	connections := make(map[int][]int)
+	lineNumber := 0
 	for line := range strings.Lines(input) {
+		lineNumber++
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
-		start, ends := process(line)
-		for _, end := range ends {
+		left, right, ok := strings.Cut(line, "-")
+		if !ok {
+			return nil, fmt.Errorf("line %d: missing '-' separator", lineNumber)
+		}
+		start, err := strconv.Atoi(left)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: invalid start node: %w", lineNumber, err)
+		}
+		for field := range strings.SplitSeq(right, ",") {
+			end, err := strconv.Atoi(field)
+			if err != nil {
+				return nil, fmt.Errorf("line %d: invalid end node: %w", lineNumber, err)
+			}
 			connections[start] = append(connections[start], end)
 			connections[end] = append(connections[end], start)
 		}
 	}
-	return connections
+	return connections, nil
 }
 
 func getCorners(connections map[int][]int) map[int]bool {
@@ -75,27 +79,23 @@ func makeEmptyGrid(rows, cols int) [][]int {
 	return grid
 }
 
-func getSize(connections map[int][]int) int {
-	edges := make(map[int]bool)
+func makeGrid(connections map[int][]int, size int) [][]int {
+	var corner int
+	var cornerNeighbors []int
 	for node, neighbors := range connections {
-		if len(neighbors) == 3 {
-			edges[node] = true
+		if len(neighbors) == 2 {
+			corner, cornerNeighbors = node, neighbors
+			break
 		}
 	}
-	return len(edges)/4 + 2
-}
-
-func makeGrid(connections map[int][]int) [][]int {
-	size := getSize(connections)
-	grid := makeEmptyGrid(size, size)
-	corner := 0
-	for c := range getCorners(connections) {
-		corner = c
-		break
+	if cornerNeighbors == nil {
+		panic("expected a corner node")
 	}
+
+	grid := makeEmptyGrid(size, size)
 	grid[0][0] = corner
-	grid[0][1] = connections[corner][0]
-	grid[1][0] = connections[corner][1]
+	grid[0][1] = cornerNeighbors[0]
+	grid[1][0] = cornerNeighbors[1]
 
 	for i := 2; i < size; i++ {
 		grid[0][i] = nextEdgeNode(connections, grid[0][i-1], grid[0][i-2])
@@ -140,23 +140,24 @@ func sharedNeighbor(a, b []int, diagonal int) int {
 	panic("expected a shared neighbor")
 }
 
-type Position struct {
-	Row int
-	Col int
-}
-
-func indexGrid(grid [][]int) map[int]Position {
-	positions := make(map[int]Position)
+func indexGrid(grid [][]int) map[int]aoc.Point {
+	positions := make(map[int]aoc.Point)
 	for row, cells := range grid {
 		for col, id := range cells {
-			positions[id] = Position{Row: row, Col: col}
+			positions[id] = aoc.Point{Row: row, Col: col}
 		}
 	}
 	return positions
 }
 
-func solve(input string) (int, string, error) {
-	connections := makeConnections(input)
+func solve(input string, target int, references [3]aoc.Point) (int, string, error) {
+	connections, err := makeConnections(input)
+	if err != nil {
+		return 0, "", err
+	}
+	nodeCount := len(connections)
+	size := int(math.Sqrt(float64(nodeCount)))
+
 	corners := getCorners(connections)
 	for len(invert(connections, corners)) > 1 {
 		corners = grow(connections, corners)
@@ -172,49 +173,21 @@ func solve(input string) (int, string, error) {
 	}
 
 	// Part 2
-	grid := makeGrid(connections)
+	grid := makeGrid(connections, size)
 	positions := indexGrid(grid)
 
-	var pos1 Position
-	var pos2 Position
-	var pos3 Position
-	var target int
-
-	if _, ok := positions[2026]; ok {
-		// puzzle
-		target = 2026
-		pos1 = Position{Row: 47, Col: 30}
-		pos2 = Position{Row: 29, Col: 59}
-		pos3 = Position{Row: 56, Col: 35}
-	} else {
-		// test
-		target = 7
-		pos1 = Position{Row: 11, Col: 20}
-		pos2 = Position{Row: 10, Col: 22}
-		pos3 = Position{Row: 12, Col: 20}
-	}
-	c0 := positions[target]
-	c1 := positions[1]
-	c2 := positions[2]
-	c3 := positions[3]
-
-	// Compute c0's position in the target coords
-	row2, col2 := c2.Row-c1.Row, c2.Col-c1.Col
-	row3, col3 := c3.Row-c1.Row, c3.Col-c1.Col
-	row0, col0 := c0.Row-c1.Row, c0.Col-c1.Col
-	det := row2*col3 - row3*col2
-	if det == 0 {
-		return node, "", fmt.Errorf("reference nodes 1, 2, and 3 are collinear")
-	}
+	origin := positions[1]
+	basis2 := positions[2].Sub(origin)
+	basis3 := positions[3].Sub(origin)
+	offset := positions[target].Sub(origin)
+	det := basis2.Row*basis3.Col - basis3.Row*basis2.Col
 
 	// Keep the basis weights scaled by det until both terms are combined.
-	weight2 := row0*col3 - row3*col0
-	weight3 := row2*col0 - row0*col2
-	row := weight2*(pos2.Row-pos1.Row) + weight3*(pos3.Row-pos1.Row)
-	col := weight2*(pos2.Col-pos1.Col) + weight3*(pos3.Col-pos1.Col)
-	if row%det != 0 || col%det != 0 {
-		return node, "", fmt.Errorf("target node %d has non-integer coordinates", target)
-	}
+	weight2 := offset.Row*basis3.Col - basis3.Row*offset.Col
+	weight3 := basis2.Row*offset.Col - offset.Row*basis2.Col
+	refOrigin := references[0]
+	scaledOffset := references[1].Sub(refOrigin).Scale(weight2).
+		Add(references[2].Sub(refOrigin).Scale(weight3))
 
-	return node, fmt.Sprintf("%d,%d", pos1.Row+row/det, pos1.Col+col/det), nil
+	return node, fmt.Sprintf("%d,%d", refOrigin.Row+scaledOffset.Row/det, refOrigin.Col+scaledOffset.Col/det), nil
 }

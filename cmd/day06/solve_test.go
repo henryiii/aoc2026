@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/henryiii/aoc2026/internal/aoc"
 )
 
 const inp = `
@@ -17,7 +19,11 @@ const wantA = 6
 const wantB = "12,22"
 
 func TestSolve(t *testing.T) {
-	gotA, gotB, err := solve(inp)
+	gotA, gotB, err := solve(inp, 7, [3]aoc.Point{
+		{Row: 11, Col: 20},
+		{Row: 10, Col: 22},
+		{Row: 12, Col: 20},
+	})
 	if err != nil {
 		t.Fatalf("solve: %v", err)
 	}
