@@ -1,6 +1,8 @@
 package main
 
-import "testing"
+import (
+	"testing"
+)
 
 const inp = `
 7-8
@@ -12,7 +14,7 @@ const inp = `
 8-3`
 
 const wantA = 6
-const wantB = 0
+const wantB = "12,22"
 
 func TestSolve(t *testing.T) {
 	gotA, gotB, err := solve(inp)
@@ -23,6 +25,6 @@ func TestSolve(t *testing.T) {
 		t.Errorf("solveA = %d, expected %d", gotA, wantA)
 	}
 	if gotB != wantB {
-		t.Errorf("solveB = %d, expected %d", gotB, wantB)
+		t.Errorf("solveB = %s, expected %s", gotB, wantB)
 	}
 }
