@@ -19,8 +19,8 @@ type equation struct {
 	value        [2]big.Rat
 }
 
-func coordinateEquation(name string) equation {
-	return equation{coefficients: map[string]*big.Rat{name: big.NewRat(1, 1)}}
+func coordinateEquation(name string) *equation {
+	return &equation{coefficients: map[string]*big.Rat{name: big.NewRat(1, 1)}}
 }
 
 func (eq *equation) addCoefficient(name string, value *big.Rat) {
@@ -36,9 +36,10 @@ func (eq *equation) addCoefficient(name string, value *big.Rat) {
 	}
 }
 
-type system map[string]equation
+type system map[string]*equation
 
-// Each pivot row expresses its landmark in terms of names that sort after it.
+// Each row stores pivot + Σ(coefficient × landmark) = value.
+// The remaining landmark names sort after the pivot.
 func (rows system) reduce(eq *equation) string {
 	for len(eq.coefficients) > 0 {
 		var name string
@@ -68,8 +69,8 @@ func (rows system) reduce(eq *equation) string {
 	return ""
 }
 
-func (rows system) add(eq equation) bool {
-	name := rows.reduce(&eq)
+func (rows system) add(eq *equation) bool {
+	name := rows.reduce(eq)
 	if name == "" {
 		return eq.value[0].Sign() == 0 && eq.value[1].Sign() == 0
 	}
@@ -89,52 +90,53 @@ func (rows system) add(eq equation) bool {
 func (rows system) position(name string) (string, error) {
 	// Reducing name = 0 leaves 0 = -position if the position is unique.
 	eq := coordinateEquation(name)
-	if rows.reduce(&eq) != "" {
+	if rows.reduce(eq) != "" {
 		return "", fmt.Errorf("position of %s is underdetermined", name)
 	}
 	return eq.value[0].Neg(&eq.value[0]).RatString() + "," +
 		eq.value[1].Neg(&eq.value[1]).RatString(), nil
 }
 
+func parseRule(line string) *equation {
+	if matches := fixedRule.FindStringSubmatch(line); matches != nil {
+		eq := coordinateEquation(matches[1])
+		eq.value[0].SetString(matches[2])
+		eq.value[1].SetString(matches[3])
+		return eq
+	}
+	if matches := relativeRule.FindStringSubmatch(line); matches != nil {
+		eq := coordinateEquation(matches[1])
+		eq.addCoefficient(matches[4], big.NewRat(-1, 1))
+		eq.value[0].SetString(matches[2])
+		eq.value[1].SetString(matches[3])
+		return eq
+	}
+	if matches := middleRule.FindStringSubmatch(line); matches != nil {
+		eq := coordinateEquation(matches[1])
+		eq.addCoefficient(matches[1], big.NewRat(1, 1))
+		eq.addCoefficient(matches[2], big.NewRat(-1, 1))
+		eq.addCoefficient(matches[3], big.NewRat(-1, 1))
+		return eq
+	}
+	return nil
+}
+
 func parse(input string) (system, error) {
 	rows := make(system)
+	lineNumber := 0
 	for line := range strings.Lines(input) {
+		lineNumber++
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
 
-		var eq equation
-		switch {
-		case strings.Contains(line, " is at "):
-			matches := fixedRule.FindStringSubmatch(line)
-			if matches == nil {
-				return nil, fmt.Errorf("invalid fixed position: %q", line)
-			}
-			eq = coordinateEquation(matches[1])
-			eq.value[0].SetString(matches[2])
-			eq.value[1].SetString(matches[3])
-		case strings.Contains(line, " is between "):
-			matches := middleRule.FindStringSubmatch(line)
-			if matches == nil {
-				return nil, fmt.Errorf("invalid midpoint: %q", line)
-			}
-			eq = coordinateEquation(matches[1])
-			eq.addCoefficient(matches[1], big.NewRat(1, 1))
-			eq.addCoefficient(matches[2], big.NewRat(-1, 1))
-			eq.addCoefficient(matches[3], big.NewRat(-1, 1))
-		default:
-			matches := relativeRule.FindStringSubmatch(line)
-			if matches == nil {
-				return nil, fmt.Errorf("invalid relative position: %q", line)
-			}
-			eq = coordinateEquation(matches[1])
-			eq.addCoefficient(matches[4], big.NewRat(-1, 1))
-			eq.value[0].SetString(matches[2])
-			eq.value[1].SetString(matches[3])
+		eq := parseRule(line)
+		if eq == nil {
+			return nil, fmt.Errorf("line %d: invalid rule: %q", lineNumber, line)
 		}
 		if !rows.add(eq) {
-			return nil, fmt.Errorf("inconsistent rule: %q", line)
+			return nil, fmt.Errorf("line %d: inconsistent rule: %q", lineNumber, line)
 		}
 	}
 	return rows, nil
