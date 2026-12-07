@@ -17,64 +17,6 @@ var (
 	middleRule   = regexp.MustCompile(`^(\w+) is between (\w+) and (\w+)$`)
 )
 
-type coordinates [2]big.Rat
-
-func (c *coordinates) Set(x, y string) {
-	c[0].SetString(x)
-	c[1].SetString(y)
-}
-
-func (c *coordinates) SubScaled(other *coordinates, factor *big.Rat) {
-	var term big.Rat
-	for axis := range c {
-		term.Mul(&other[axis], factor)
-		c[axis].Sub(&c[axis], &term)
-	}
-}
-
-func (c *coordinates) Quo(factor *big.Rat) {
-	for axis := range c {
-		c[axis].Quo(&c[axis], factor)
-	}
-}
-
-func (c *coordinates) Neg() {
-	for axis := range c {
-		c[axis].Neg(&c[axis])
-	}
-}
-
-func (c *coordinates) IsZero() bool {
-	return c[0].Sign() == 0 && c[1].Sign() == 0
-}
-
-func (c *coordinates) String() string {
-	return c[0].RatString() + "," + c[1].RatString()
-}
-
-// An equation uses the same coefficients for the x and y coordinates.
-type equation struct {
-	coefficients map[string]*big.Rat
-	value        coordinates
-}
-
-func coordinateEquation(name string) *equation {
-	return &equation{coefficients: map[string]*big.Rat{name: big.NewRat(1, 1)}}
-}
-
-func (eq *equation) addCoefficient(name string, value *big.Rat) {
-	coefficient := eq.coefficients[name]
-	if coefficient == nil {
-		coefficient = new(big.Rat)
-	}
-	coefficient.Add(coefficient, value)
-	if coefficient.Sign() == 0 {
-		delete(eq.coefficients, name)
-	} else {
-		eq.coefficients[name] = coefficient
-	}
-}
-
 type system map[string]*equation
 
 // Each row stores pivot + Σ(coefficient × landmark) = value.
