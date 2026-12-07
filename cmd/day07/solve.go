@@ -1,3 +1,7 @@
+// Original part 1 by me only, but the direction I took was wrong for part 2. I
+// used codex to rework into a system of linear equations so part 2 could be
+// solved.
+
 package main
 
 import (
@@ -13,10 +17,45 @@ var (
 	middleRule   = regexp.MustCompile(`^(\w+) is between (\w+) and (\w+)$`)
 )
 
+type coordinates [2]big.Rat
+
+func (c *coordinates) Set(x, y string) {
+	c[0].SetString(x)
+	c[1].SetString(y)
+}
+
+func (c *coordinates) SubScaled(other *coordinates, factor *big.Rat) {
+	var term big.Rat
+	for axis := range c {
+		term.Mul(&other[axis], factor)
+		c[axis].Sub(&c[axis], &term)
+	}
+}
+
+func (c *coordinates) Quo(factor *big.Rat) {
+	for axis := range c {
+		c[axis].Quo(&c[axis], factor)
+	}
+}
+
+func (c *coordinates) Neg() {
+	for axis := range c {
+		c[axis].Neg(&c[axis])
+	}
+}
+
+func (c *coordinates) IsZero() bool {
+	return c[0].Sign() == 0 && c[1].Sign() == 0
+}
+
+func (c *coordinates) String() string {
+	return c[0].RatString() + "," + c[1].RatString()
+}
+
 // An equation uses the same coefficients for the x and y coordinates.
 type equation struct {
 	coefficients map[string]*big.Rat
-	value        [2]big.Rat
+	value        coordinates
 }
 
 func coordinateEquation(name string) *equation {
@@ -61,10 +100,7 @@ func (rows system) reduce(eq *equation) string {
 			term.Mul(coefficient, factor)
 			eq.addCoefficient(reference, term.Neg(&term))
 		}
-		for axis := range eq.value {
-			term.Mul(&row.value[axis], factor)
-			eq.value[axis].Sub(&eq.value[axis], &term)
-		}
+		eq.value.SubScaled(&row.value, factor)
 	}
 	return ""
 }
@@ -72,7 +108,7 @@ func (rows system) reduce(eq *equation) string {
 func (rows system) add(eq *equation) bool {
 	name := rows.reduce(eq)
 	if name == "" {
-		return eq.value[0].Sign() == 0 && eq.value[1].Sign() == 0
+		return eq.value.IsZero()
 	}
 
 	factor := eq.coefficients[name]
@@ -80,9 +116,7 @@ func (rows system) add(eq *equation) bool {
 	for _, coefficient := range eq.coefficients {
 		coefficient.Quo(coefficient, factor)
 	}
-	for axis := range eq.value {
-		eq.value[axis].Quo(&eq.value[axis], factor)
-	}
+	eq.value.Quo(factor)
 	rows[name] = eq
 	return true
 }
@@ -93,22 +127,20 @@ func (rows system) position(name string) (string, error) {
 	if rows.reduce(eq) != "" {
 		return "", fmt.Errorf("position of %s is underdetermined", name)
 	}
-	return eq.value[0].Neg(&eq.value[0]).RatString() + "," +
-		eq.value[1].Neg(&eq.value[1]).RatString(), nil
+	eq.value.Neg()
+	return eq.value.String(), nil
 }
 
 func parseRule(line string) *equation {
 	if matches := fixedRule.FindStringSubmatch(line); matches != nil {
 		eq := coordinateEquation(matches[1])
-		eq.value[0].SetString(matches[2])
-		eq.value[1].SetString(matches[3])
+		eq.value.Set(matches[2], matches[3])
 		return eq
 	}
 	if matches := relativeRule.FindStringSubmatch(line); matches != nil {
 		eq := coordinateEquation(matches[1])
 		eq.addCoefficient(matches[4], big.NewRat(-1, 1))
-		eq.value[0].SetString(matches[2])
-		eq.value[1].SetString(matches[3])
+		eq.value.Set(matches[2], matches[3])
 		return eq
 	}
 	if matches := middleRule.FindStringSubmatch(line); matches != nil {
