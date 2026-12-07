@@ -7,7 +7,7 @@ import (
 )
 
 // Run reads the puzzle input and prints each answer as it is solved.
-func Run[T int | string](solve func(string) (int, T, error)) {
+func Run[T int | string, U int | string](solve func(string) (T, U, error)) {
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "read input: %v\n", err)
@@ -18,6 +18,6 @@ func Run[T int | string](solve func(string) (int, T, error)) {
 		fmt.Fprintf(os.Stderr, "solve: %v\n", err)
 		os.Exit(2)
 	}
-	fmt.Printf("solveA: %d\n", partA)
+	fmt.Printf("solveA: %v\n", partA)
 	fmt.Printf("solveB: %v\n", partB)
 }
