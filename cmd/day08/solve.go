@@ -17,24 +17,51 @@ func parseInput(input string) (string, int, int) {
 }
 
 func reverseString(s string) string {
-	runes := []rune(s)
+	runes := []byte(s)
 	slices.Reverse(runes)
 	return string(runes)
 }
 
 func extendSeed(seed string, start, length int) string {
-	size := 1
 	i := 0
 	for len(seed) < start+length {
-		seed += reverseString(seed[i : i+size])
+		seed += reverseString(seed[i : i+(i+1)])
 		i++
-		size++
 	}
-	return seed
+	return seed[start-1 : start+length-1]
 }
 
-func solve(input string) (string, int, error) {
+func blockContaining(offset int) int {
+	block := 0
+	for offset >= block+1 {
+		offset -= block + 1
+		block++
+	}
+	return block
+}
+
+func computeSeed(seed string, start, length int) string {
+	// Compute the seed analytically
+	finalSeed := []byte{}
+	for i := range length {
+		pos := start - 1 + i
+		// We will assume pos is larger than the initial seed length
+		for pos >= len(seed) {
+			offset := pos - len(seed)
+			block := blockContaining(offset)
+			blockStart := block * (block + 1) / 2
+			withinBlock := offset - blockStart
+			pos = 2*block - withinBlock
+		}
+
+		finalSeed = append(finalSeed, seed[pos])
+	}
+	return string(finalSeed)
+}
+
+func solve(input string) (string, string, error) {
 	seed, start, length := parseInput(input)
-	extend := extendSeed(seed, start, length)
-	return extend[start-1 : start+length-1], 0, nil
+	seedA := extendSeed(seed, start, length)
+	seedB := computeSeed(seed, start+100000000000000, length)
+	return seedA, seedB, nil
 }

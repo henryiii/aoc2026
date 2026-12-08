@@ -8,7 +8,7 @@ Password start: 60
 Password length: 8`
 
 const wantA = "dceacbed"
-const wantB = 0
+const wantB = "edebcaac"
 
 func TestSolve(t *testing.T) {
 	gotA, gotB, err := solve(inp)
@@ -19,6 +19,6 @@ func TestSolve(t *testing.T) {
 		t.Errorf("solveA = %s, expected %s", gotA, wantA)
 	}
 	if gotB != wantB {
-		t.Errorf("solveB = %d, expected %d", gotB, wantB)
+		t.Errorf("solveB = %s, expected %s", gotB, wantB)
 	}
 }
