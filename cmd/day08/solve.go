@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"slices"
+	"sort"
 	"strings"
 )
 
@@ -16,52 +16,31 @@ func parseInput(input string) (string, int, int) {
 	return seed, start, length
 }
 
-func reverseString(s string) string {
-	runes := []byte(s)
-	slices.Reverse(runes)
-	return string(runes)
+func sourceIndex(offset int) int {
+	// Find the first block whose successor starts after offset.
+	block := sort.Search(offset, func(block int) bool {
+		next := uint64(block) + 1
+		// Compare next*(next+1)/2 > offset without overflowing.
+		return next > 2*uint64(offset)/(next+1)
+	})
+	blockStart := int(uint64(block) * (uint64(block) + 1) / 2)
+	// Block b copies source indices 2*b down to b.
+	return 2*block - (offset - blockStart)
 }
 
-func extendSeed(seed string, start, length int) string {
-	i := 0
-	for len(seed) < start+length {
-		seed += reverseString(seed[i : i+(i+1)])
-		i++
-	}
-	return seed[start-1 : start+length-1]
-}
-
-func blockContaining(offset int) int {
-	block := 0
-	for offset >= block+1 {
-		offset -= block + 1
-		block++
-	}
-	return block
-}
-
-func computeSeed(seed string, start, length int) string {
-	// Compute the seed analytically
-	finalSeed := []byte{}
-	for i := range length {
+func password(seed string, start, length int) string {
+	result := make([]byte, length)
+	for i := range result {
 		pos := start - 1 + i
-		// We will assume pos is larger than the initial seed length
 		for pos >= len(seed) {
-			offset := pos - len(seed)
-			block := blockContaining(offset)
-			blockStart := block * (block + 1) / 2
-			withinBlock := offset - blockStart
-			pos = 2*block - withinBlock
+			pos = sourceIndex(pos - len(seed))
 		}
-
-		finalSeed = append(finalSeed, seed[pos])
+		result[i] = seed[pos]
 	}
-	return string(finalSeed)
+	return string(result)
 }
 
 func solve(input string) (string, string, error) {
 	seed, start, length := parseInput(input)
-	seedA := extendSeed(seed, start, length)
-	seedB := computeSeed(seed, start+100000000000000, length)
-	return seedA, seedB, nil
+	return password(seed, start, length), password(seed, start+100_000_000_000_000, length), nil
 }
