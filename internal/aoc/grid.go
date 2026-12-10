@@ -1,6 +1,9 @@
 package aoc
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type Grid [][]byte
 
@@ -37,15 +40,27 @@ func ParseGrid(input string) Grid {
 	return g
 }
 
+func (g Grid) Copy() Grid {
+	copied := make(Grid, len(g))
+	for i, row := range g {
+		copied[i] = slices.Clone(row)
+	}
+	return copied
+}
+
 func (g Grid) InBounds(row, col int) bool {
 	return row >= 0 && row < len(g) &&
 		col >= 0 && col < len(g[row])
 }
 
-func (g Grid) PrintGrid() {
+// Support convertion to string / printing
+func (g Grid) String() string {
+	var sb strings.Builder
 	for _, row := range g {
-		println(string(row))
+		sb.Write(row)
+		sb.WriteByte('\n')
 	}
+	return sb.String()
 }
 
 func (g Grid) At(row, col int) (byte, bool) {

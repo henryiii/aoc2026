@@ -25,9 +25,9 @@ L...#...-.
 `
 
 const wantA1 = 290521
-const wantB1 = 0
+const wantB1 = 662985
 const wantA2 = 1853455
-const wantB2 = 0
+const wantB2 = 2663193
 
 func TestSolve1(t *testing.T) {
 	gotA, gotB, err := solve(inp1)
@@ -64,5 +64,16 @@ L-J`
 	cost := computeCost(grid)
 	if cost != 50104 {
 		t.Errorf("computeCost = %d, expected 50104", cost)
+	}
+}
+
+func TestFullSolve(t *testing.T) {
+	input := inp1
+	grid := parseInput(input)
+	fullySolvedGrid, _ := fullySolve(grid)
+	gotB := computeCost(fullySolvedGrid)
+	t.Logf("fully solved grid:\n%s", pipeGrid(fullySolvedGrid))
+	if gotB != wantB1 {
+		t.Errorf("solveB = %d, expected %d", gotB, wantB1)
 	}
 }
