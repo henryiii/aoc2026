@@ -1,71 +1,73 @@
 package main
 
 import (
+	"math/bits"
+
 	"github.com/henryiii/aoc2026/internal/aoc"
 )
+
+const (
+	up = 1 << iota
+	right
+	down
+	left
+)
+
+var dirs = [...]struct {
+	bit, opposite int
+	delta         aoc.Point
+}{
+	{up, down, aoc.Point{Row: -1}},
+	{right, left, aoc.Point{Col: 1}},
+	{down, up, aoc.Point{Row: 1}},
+	{left, right, aoc.Point{Col: -1}},
+}
+
+var openings = map[byte]int{
+	'|': up | down,
+	'-': left | right,
+	'L': up | right,
+	'F': right | down,
+	'7': down | left,
+	'J': up | left,
+}
+
+var pipeFor = map[int]byte{}
+
+func init() {
+	for pipe, mask := range openings {
+		pipeFor[mask] = pipe
+	}
+}
 
 func parseInput(input string) aoc.Grid {
 	return aoc.ParseGrid(input)
 }
 
-func solveDamaged(grid *aoc.Grid) bool {
-	for row := 0; row < len(*grid); row++ {
-		for col := 0; col < len((*grid)[0]); col++ {
-			if (*grid).AtDefault(row, col, '#') == '.' {
-				surrounding := [4]byte{
-					(*grid).AtDefault(row-1, col, '#'), // up
-					(*grid).AtDefault(row, col+1, '#'), // right
-					(*grid).AtDefault(row+1, col, '#'), // down
-					(*grid).AtDefault(row, col-1, '#'), // left
+// fixOne replaces the first '.' that has exactly one possible pipe.
+func fixOne(grid aoc.Grid) bool {
+	for r, row := range grid {
+		for c, cell := range row {
+			if cell != '.' {
+				continue
+			}
+			open, required := 0, 0
+			for _, d := range dirs {
+				n := grid.AtDefault(r+d.delta.Row, c+d.delta.Col, '#')
+				switch {
+				case n == '.':
+					open |= d.bit
+				case openings[n]&d.opposite != 0:
+					open |= d.bit
+					required |= d.bit
 				}
-				open := [4]bool{
-					surrounding[0] == '.' || surrounding[0] == '|' || surrounding[0] == '7' || surrounding[0] == 'F', // up
-					surrounding[1] == '.' || surrounding[1] == '-' || surrounding[1] == 'J' || surrounding[1] == '7', // right
-					surrounding[2] == '.' || surrounding[2] == '|' || surrounding[2] == 'L' || surrounding[2] == 'J', // down
-					surrounding[3] == '.' || surrounding[3] == '-' || surrounding[3] == 'F' || surrounding[3] == 'L', // left
-				}
-
-				var required [4]bool
-				requiredCount := 0
-
-				for dir, neighbor := range surrounding {
-					if open[dir] && neighbor != '.' {
-						required[dir] = true
-						requiredCount++
-					}
-				}
-
-				if requiredCount > 2 {
-					continue // No connector can satisfy three or more required directions.
-				}
-				if requiredCount == 2 {
-					open = required // Both openings are already determined.
-				}
-
-				if open[0] && !open[1] && open[2] && !open[3] {
-					(*grid)[row][col] = '|'
-					return true
-				}
-				if !open[0] && open[1] && !open[2] && open[3] {
-					(*grid)[row][col] = '-'
-					return true
-				}
-				if open[0] && open[1] && !open[2] && !open[3] {
-					(*grid)[row][col] = 'L'
-					return true
-				}
-				if !open[0] && open[1] && open[2] && !open[3] {
-					(*grid)[row][col] = 'F'
-					return true
-				}
-				if !open[0] && !open[1] && open[2] && open[3] {
-					(*grid)[row][col] = '7'
-					return true
-				}
-				if open[0] && !open[1] && !open[2] && open[3] {
-					(*grid)[row][col] = 'J'
-					return true
-				}
+			}
+			if bits.OnesCount(uint(required)) == 2 {
+				open = required
+			}
+			if pipe, ok := pipeFor[open]; ok {
+				row[c] = pipe
+				return true
 			}
 		}
 	}
@@ -93,10 +95,9 @@ func cellCost(c byte) int {
 
 func computeCost(grid aoc.Grid) int {
 	cost := 0
-	for y := range grid {
-		for x := range grid[0] {
-			posFactor := 1 + y + 1000*x
-			cost += cellCost(grid[y][x]) * posFactor
+	for y, row := range grid {
+		for x, c := range row {
+			cost += cellCost(c) * (1 + y + 1000*x)
 		}
 	}
 	return cost
@@ -104,8 +105,7 @@ func computeCost(grid aoc.Grid) int {
 
 func solve(input string) (int, int, error) {
 	grid := parseInput(input)
-	for solveDamaged(&grid) {
+	for fixOne(grid) {
 	}
-	cost := computeCost(grid)
-	return cost, 0, nil
+	return computeCost(grid), 0, nil
 }
