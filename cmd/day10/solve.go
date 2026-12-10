@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
 	"slices"
 	"strings"
@@ -44,16 +45,26 @@ func minMoves(grid aoc.Grid) int {
 	return total
 }
 
+// step moves every robot one cell in dir, unless a wall blocks it.
 func step(grid aoc.Grid, robots []aoc.Point, dir aoc.Point) []aoc.Point {
-	newPositions := make([]aoc.Point, len(robots))
+	moved := make([]aoc.Point, len(robots))
 	for i, r := range robots {
-		newR := r.Add(dir)
-		if b, ok := grid.At(newR); !ok || b == '#' {
-			newR = r
+		if b, ok := grid.At(r.Add(dir)); ok && b != '#' {
+			r = r.Add(dir)
 		}
-		newPositions[i] = newR
+		moved[i] = r
 	}
-	return newPositions
+	return moved
+}
+
+// key encodes robots as a string, since slices cannot be map keys.
+func key(robots []aoc.Point) string {
+	b := make([]byte, 0, 4*len(robots))
+	for _, p := range robots {
+		b = binary.LittleEndian.AppendUint16(b, uint16(p.Row))
+		b = binary.LittleEndian.AppendUint16(b, uint16(p.Col))
+	}
+	return string(b)
 }
 
 func maxDist(dist map[aoc.Point]int, robots []aoc.Point) int {
@@ -68,44 +79,38 @@ func maxDist(dist map[aoc.Point]int, robots []aoc.Point) int {
 	return best
 }
 
+// inSyncMoves is an A* search over robot sets. maxDist is the heuristic,
+// and each step changes it by at most one, so the total cost never drops.
+// That lets buckets indexed by total cost replace a priority queue.
 func inSyncMoves(grid aoc.Grid) int {
-	robots := grid.FindAll('@')
-	dist := distances(grid, grid.FindAll('S'))
-	w := len(grid[0])
-	key := func(rs []aoc.Point) string {
-		b := make([]byte, 0, 2*len(rs))
-		for _, p := range rs {
-			i := p.Row*w + p.Col
-			b = append(b, byte(i), byte(i>>8))
-		}
-		return string(b)
-	}
-	type node struct {
+	type state struct {
 		robots []aoc.Point
 		moves  int
 	}
+	dist := distances(grid, grid.FindAll('S'))
+	robots := grid.FindAll('@')
 	best := map[string]int{key(robots): 0}
-	// Buckets keyed on moves + maxDist; that sum never decreases.
-	buckets := map[int][]node{maxDist(dist, robots): {{robots, 0}}}
-	for f := 0; ; f++ {
-		for len(buckets[f]) > 0 {
-			n := buckets[f][len(buckets[f])-1]
-			buckets[f] = buckets[f][:len(buckets[f])-1]
-			if best[key(n.robots)] < n.moves {
-				continue
+	buckets := map[int][]state{maxDist(dist, robots): {{robots, 0}}}
+	for cost := 0; ; cost++ {
+		for len(buckets[cost]) > 0 {
+			bucket := buckets[cost]
+			s := bucket[len(bucket)-1]
+			buckets[cost] = bucket[:len(bucket)-1]
+			if cost == s.moves {
+				return s.moves
 			}
-			if f == n.moves {
-				return n.moves
+			if best[key(s.robots)] < s.moves {
+				continue // A shorter path to this state was found later.
 			}
 			for _, dir := range aoc.Dirs4 {
-				next := step(grid, n.robots, dir)
-				k := key(next)
-				if m, ok := best[k]; ok && m <= n.moves+1 {
+				next := state{step(grid, s.robots, dir), s.moves + 1}
+				k := key(next.robots)
+				if m, ok := best[k]; ok && m <= next.moves {
 					continue
 				}
-				best[k] = n.moves + 1
-				nf := n.moves + 1 + maxDist(dist, next)
-				buckets[nf] = append(buckets[nf], node{next, n.moves + 1})
+				best[k] = next.moves
+				c := next.moves + maxDist(dist, next.robots)
+				buckets[c] = append(buckets[c], next)
 			}
 		}
 	}
