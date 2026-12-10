@@ -1,8 +1,7 @@
 package main
 
 import (
-	"math/bits"
-	"slices"
+	"errors"
 	"strings"
 
 	"github.com/henryiii/aoc2026/internal/aoc"
@@ -25,27 +24,59 @@ var dirs = [...]struct {
 	{left, right, aoc.Point{Col: -1}},
 }
 
-var openings = map[byte]int{
-	'|': up | down,
-	'-': left | right,
-	'L': up | right,
-	'F': right | down,
-	'7': down | left,
-	'J': up | left,
+type pipe struct {
+	ch   byte
+	mask int
+	cost int
+	box  rune
 }
 
-var pipeChars = []byte("|-LF7J")
+var pipes = []pipe{
+	{'|', up | down, 2, '│'},
+	{'-', left | right, 3, '─'},
+	{'F', right | down, 5, '┌'},
+	{'7', down | left, 7, '┐'},
+	{'L', up | right, 11, '└'},
+	{'J', up | left, 13, '┘'},
+}
 
-var pipeFor = map[int]byte{}
+// pipeByChar gives the zero pipe (no openings, no cost) for non-pipes.
+var pipeByChar = map[byte]pipe{}
 
 func init() {
-	for pipe, mask := range openings {
-		pipeFor[mask] = pipe
+	for _, p := range pipes {
+		pipeByChar[p.ch] = p
 	}
+}
+
+func isPipe(c byte) bool {
+	return pipeByChar[c].mask != 0
 }
 
 func parseInput(input string) aoc.Grid {
 	return aoc.ParseGrid(input)
+}
+
+// candidates returns the pipes that fit the '.' at (r, c).
+func candidates(grid aoc.Grid, r, c int) []byte {
+	open, required := 0, 0
+	for _, d := range dirs {
+		n := grid.AtDefault(r+d.delta.Row, c+d.delta.Col, '#')
+		switch {
+		case n == '.':
+			open |= d.bit
+		case pipeByChar[n].mask&d.opposite != 0:
+			open |= d.bit
+			required |= d.bit
+		}
+	}
+	var fits []byte
+	for _, p := range pipes {
+		if p.mask&required == required && p.mask&^open == 0 {
+			fits = append(fits, p.ch)
+		}
+	}
+	return fits
 }
 
 // fixOne replaces the first '.' that has exactly one possible pipe.
@@ -55,22 +86,8 @@ func fixOne(grid aoc.Grid) bool {
 			if cell != '.' {
 				continue
 			}
-			open, required := 0, 0
-			for _, d := range dirs {
-				n := grid.AtDefault(r+d.delta.Row, c+d.delta.Col, '#')
-				switch {
-				case n == '.':
-					open |= d.bit
-				case openings[n]&d.opposite != 0:
-					open |= d.bit
-					required |= d.bit
-				}
-			}
-			if bits.OnesCount(uint(required)) == 2 {
-				open = required
-			}
-			if pipe, ok := pipeFor[open]; ok {
-				row[c] = pipe
+			if fits := candidates(grid, r, c); len(fits) == 1 {
+				row[c] = fits[0]
 				return true
 			}
 		}
@@ -78,65 +95,41 @@ func fixOne(grid aoc.Grid) bool {
 	return false
 }
 
-func cellCost(c byte) int {
-	switch c {
-	case '|':
-		return 2
-	case '-':
-		return 3
-	case 'F':
-		return 5
-	case '7':
-		return 7
-	case 'L':
-		return 11
-	case 'J':
-		return 13
-	default:
-		return 0
-	}
-}
-
 func computeCost(grid aoc.Grid) int {
 	cost := 0
 	for y, row := range grid {
 		for x, c := range row {
-			cost += cellCost(c) * (1 + y + 1000*x)
+			cost += pipeByChar[c].cost * (1 + y + 1000*x)
 		}
 	}
 	return cost
 }
 
-func countPipes(grid aoc.Grid) int {
-	count := 0
-	for _, row := range grid {
-		for _, c := range row {
-			if slices.Contains(pipeChars, c) {
+// pipeCells returns the number of pipes and the position of the first one.
+func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
+	for r, row := range grid {
+		for c, cell := range row {
+			if isPipe(cell) {
+				if count == 0 {
+					first = aoc.Point{Row: r, Col: c}
+				}
 				count++
 			}
 		}
 	}
-	return count
-}
-
-func findAPipe(grid aoc.Grid) (aoc.Point, byte) {
-	for r, row := range grid {
-		for c, cell := range row {
-			if slices.Contains(pipeChars, cell) {
-				return aoc.Point{Row: r, Col: c}, cell
-			}
-		}
-	}
-	panic("no pipe found")
+	return count, first
 }
 
 func singleCircuit(grid aoc.Grid) bool {
-	numberOfPipes := countPipes(grid)
-	start, startPipe := findAPipe(grid)
+	numberOfPipes, start := pipeCells(grid)
+	if numberOfPipes == 0 {
+		return false
+	}
+	startMask := pipeByChar[grid[start.Row][start.Col]].mask
 	// Leave the start through its first opening.
 	dir := dirs[0]
 	for _, d := range dirs {
-		if openings[startPipe]&d.bit != 0 {
+		if startMask&d.bit != 0 {
 			dir = d
 			break
 		}
@@ -144,9 +137,9 @@ func singleCircuit(grid aoc.Grid) bool {
 	current := start
 	for visited := range numberOfPipes {
 		current = current.Add(dir.delta)
-		pipe, ok := grid.At(current.Row, current.Col)
-		// Non-pipes have no openings, so this also rejects them.
-		if !ok || openings[pipe]&dir.opposite == 0 {
+		cell, ok := grid.At(current.Row, current.Col)
+		mask := pipeByChar[cell].mask
+		if !ok || mask&dir.opposite == 0 {
 			return false
 		}
 		if current == start {
@@ -154,7 +147,7 @@ func singleCircuit(grid aoc.Grid) bool {
 		}
 		// Leave through the opening we did not enter by.
 		for _, d := range dirs {
-			if openings[pipe]&d.bit != 0 && d.bit != dir.opposite {
+			if mask&d.bit != 0 && d.bit != dir.opposite {
 				dir = d
 				break
 			}
@@ -164,42 +157,21 @@ func singleCircuit(grid aoc.Grid) bool {
 }
 
 func fullySolve(grid aoc.Grid) (aoc.Grid, bool) {
-	// Solve as far as possible
 	for fixOne(grid) {
 	}
-	// Find the next "." and try all possible pipes recursively
+	// Try each pipe that fits the first '.', recursively.
 	for r, row := range grid {
 		for c, cell := range row {
 			if cell != '.' {
 				continue
 			}
-			for _, pipe := range pipeChars {
-				mask := openings[pipe]
-				// Check if this pipe can fit here
-				open := 0
-				required := 0
-				for _, d := range dirs {
-					n := grid.AtDefault(r+d.delta.Row, c+d.delta.Col, '#')
-					switch {
-					case n == '.':
-						open |= d.bit
-					case openings[n]&d.opposite != 0:
-						open |= d.bit
-						required |= d.bit
-					}
-				}
-				if bits.OnesCount(uint(required)) == 2 {
-					open = required
-				}
-				if mask&required == required && mask&^open == 0 {
-					next := grid.Copy()
-					next[r][c] = pipe
-					if solved, ok := fullySolve(next); ok {
-						return solved, true
-					}
+			for _, p := range candidates(grid, r, c) {
+				next := grid.Copy()
+				next[r][c] = p
+				if solved, ok := fullySolve(next); ok {
+					return solved, true
 				}
 			}
-			// If no pipe fits, backtrack
 			return grid, false
 		}
 	}
@@ -207,21 +179,14 @@ func fullySolve(grid aoc.Grid) (aoc.Grid, bool) {
 }
 
 func solve(input string) (int, int, error) {
-	origGrid := parseInput(input)
-	grid := origGrid.Copy()
+	grid := parseInput(input)
 	for fixOne(grid) {
 	}
-	fullySolvedGrid, _ := fullySolve(grid.Copy())
-	return computeCost(grid), computeCost(fullySolvedGrid), nil
-}
-
-var boxChars = map[byte]rune{
-	'|': '│',
-	'-': '─',
-	'F': '┌',
-	'7': '┐',
-	'L': '└',
-	'J': '┘',
+	solved, ok := fullySolve(grid.Copy())
+	if !ok {
+		return 0, 0, errors.New("no single circuit found")
+	}
+	return computeCost(grid), computeCost(solved), nil
 }
 
 // pipeGrid prints pipes with box-drawing characters.
@@ -231,8 +196,8 @@ func (g pipeGrid) String() string {
 	var sb strings.Builder
 	for _, row := range g {
 		for _, c := range row {
-			if r, ok := boxChars[c]; ok {
-				sb.WriteRune(r)
+			if p, ok := pipeByChar[c]; ok {
+				sb.WriteRune(p.box)
 			} else {
 				sb.WriteByte(c)
 			}
