@@ -31,27 +31,23 @@ func distances(grid aoc.Grid, sources []aoc.Point) map[aoc.Point]int {
 
 // minMoves sums the steps from each robot ('@') to its nearest shelter ('S').
 // It searches from the shelters, so one search covers every robot.
-func minMoves(grid aoc.Grid) (int, error) {
+func minMoves(grid aoc.Grid) int {
 	dist := distances(grid, grid.FindAll('S'))
 	total := 0
 	for _, robot := range grid.FindAll('@') {
 		d, ok := dist[robot]
 		if !ok {
-			return 0, fmt.Errorf("robot at %v cannot reach a shelter", robot)
+			panic(fmt.Sprintf("robot at %v cannot reach a shelter", robot))
 		}
 		total += d
 	}
-	return total, nil
+	return total
 }
 
 func solve(input string) (int, int, error) {
 	product := 1
 	for region := range strings.SplitSeq(strings.TrimSpace(input), "\n\n") {
-		moves, err := minMoves(aoc.ParseGrid(region))
-		if err != nil {
-			return 0, 0, err
-		}
-		product *= moves
+		product *= minMoves(aoc.ParseGrid(region))
 	}
 	return product, 0, nil
 }
