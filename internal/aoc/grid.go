@@ -71,6 +71,24 @@ func (g Grid) At(p Point) (byte, bool) {
 	return g[p.Row][p.Col], true
 }
 
+// Neighbors returns all in-bounds neighbors of p as Points
+func (g Grid) Neighbors(p Point) []Point {
+	directions := []Point{
+		{Row: -1, Col: 0},
+		{Row: 1, Col: 0},
+		{Row: 0, Col: -1},
+		{Row: 0, Col: 1},
+	}
+	var neighbors []Point
+	for _, d := range directions {
+		np := p.Add(d)
+		if g.InBounds(np) {
+			neighbors = append(neighbors, np)
+		}
+	}
+	return neighbors
+}
+
 func (g Grid) Set(p Point, b byte) {
 	g[p.Row][p.Col] = b
 }
