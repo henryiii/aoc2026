@@ -1,71 +1,57 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/henryiii/aoc2026/internal/aoc"
 )
 
-func readRegions(input string) []string {
-	var regions []string
-	regions = append(regions, "")
-	for line := range strings.Lines(strings.TrimSpace(input)) {
-		if strings.TrimSpace(line) == "" {
-			regions = append(regions, "")
-		} else {
-			regions[len(regions)-1] += line
-		}
+// distances returns the steps from the nearest source to each reachable cell.
+func distances(grid aoc.Grid, sources []aoc.Point) map[aoc.Point]int {
+	dist := make(map[aoc.Point]int)
+	for _, s := range sources {
+		dist[s] = 0
 	}
-	return regions
-}
-
-func findMinMoves(grid aoc.Grid, start aoc.Point, ends []aoc.Point) int {
-	costs := map[aoc.Point]int{}
-	costs[start] = 0
-	queue := []aoc.Point{start}
+	queue := slices.Clone(sources)
 	for len(queue) > 0 {
-		current := queue[0]
+		p := queue[0]
 		queue = queue[1:]
-		for _, neighbor := range grid.Neighbors(current) {
-			if neighbor == start || costs[neighbor] != 0 {
+		for n := range grid.Neighbors(p) {
+			if _, seen := dist[n]; seen || grid[n.Row][n.Col] == '#' {
 				continue
 			}
-			if cell, ok := grid.At(neighbor); !ok || cell == '#' {
-				continue
-			}
-			if _, ok := costs[neighbor]; !ok {
-				costs[neighbor] = costs[current] + 1
-				queue = append(queue, neighbor)
-			}
+			dist[n] = dist[p] + 1
+			queue = append(queue, n)
 		}
 	}
-	minCost := -1
-	for _, end := range ends {
-		if c, ok := costs[end]; ok {
-			if minCost == -1 || c < minCost {
-				minCost = c
-			}
-		}
-	}
-	return minCost
+	return dist
 }
 
-func computeMinMoves(grid aoc.Grid) int {
-	starts := grid.FindAll('@')
-	ends := grid.FindAll('S')
-	cost := 0
-	for _, start := range starts {
-		cost += findMinMoves(grid, start, ends)
+// minMoves sums the steps from each robot ('@') to its nearest shelter ('S').
+// It searches from the shelters, so one search covers every robot.
+func minMoves(grid aoc.Grid) (int, error) {
+	dist := distances(grid, grid.FindAll('S'))
+	total := 0
+	for _, robot := range grid.FindAll('@') {
+		d, ok := dist[robot]
+		if !ok {
+			return 0, fmt.Errorf("robot at %v cannot reach a shelter", robot)
+		}
+		total += d
 	}
-	return cost
+	return total, nil
 }
 
 func solve(input string) (int, int, error) {
-	regions := readRegions(input)
-	minMoves := 1
-	for _, region := range regions {
-		grid := aoc.ParseGrid(region)
-		minMoves *= computeMinMoves(grid)
+	product := 1
+	for region := range strings.SplitSeq(strings.TrimSpace(input), "\n\n") {
+		moves, err := minMoves(aoc.ParseGrid(region))
+		if err != nil {
+			return 0, 0, err
+		}
+		product *= moves
 	}
-	return minMoves, 0, nil
+	return product, 0, nil
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/henryiii/aoc2026/internal/aoc"
@@ -20,10 +21,10 @@ type direction struct {
 }
 
 var dirs = [...]direction{
-	{up, down, aoc.Point{Row: -1}},
-	{right, left, aoc.Point{Col: 1}},
-	{down, up, aoc.Point{Row: 1}},
-	{left, right, aoc.Point{Col: -1}},
+	{up, down, aoc.Up},
+	{right, left, aoc.Right},
+	{down, up, aoc.Down},
+	{left, right, aoc.Left},
 }
 
 type pipe struct {
@@ -89,24 +90,20 @@ func candidates(grid aoc.Grid, p aoc.Point) []byte {
 
 func computeCost(grid aoc.Grid) int {
 	cost := 0
-	for r, row := range grid {
-		for c, cell := range row {
-			cost += pipeByChar[cell].cost * (1 + r + 1000*c)
-		}
+	for p, cell := range grid.All() {
+		cost += pipeByChar[cell].cost * (1 + p.Row + 1000*p.Col)
 	}
 	return cost
 }
 
 // pipeCells returns the number of pipes and the position of the first one.
 func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
-	for r, row := range grid {
-		for c, cell := range row {
-			if isPipe(cell) {
-				if count == 0 {
-					first = aoc.Point{Row: r, Col: c}
-				}
-				count++
+	for p, cell := range grid.All() {
+		if isPipe(cell) {
+			if count == 0 {
+				first = p
 			}
+			count++
 		}
 	}
 	return count, first
@@ -144,34 +141,21 @@ func singleCircuit(grid aoc.Grid) bool {
 	return closed && n == count
 }
 
-func neighbours(grid aoc.Grid, p aoc.Point) []aoc.Point {
-	var ns []aoc.Point
-	for _, d := range dirs {
-		if n := p.Add(d.delta); grid.InBounds(n) {
-			ns = append(ns, n)
-		}
-	}
-	return ns
-}
-
 // mostConstrained returns the '.' with the fewest candidates.
 // It returns false if no '.' is left.
 func mostConstrained(grid aoc.Grid) (aoc.Point, []byte, bool) {
 	var best aoc.Point
 	var bestFits []byte
 	found := false
-	for r, row := range grid {
-		for c, cell := range row {
-			if cell != '.' {
-				continue
-			}
-			p := aoc.Point{Row: r, Col: c}
-			fits := candidates(grid, p)
-			if !found || len(fits) < len(bestFits) {
-				best, bestFits, found = p, fits, true
-				if len(fits) <= 2 {
-					return best, bestFits, true // after propagate, nothing beats 2
-				}
+	for p, cell := range grid.All() {
+		if cell != '.' {
+			continue
+		}
+		fits := candidates(grid, p)
+		if !found || len(fits) < len(bestFits) {
+			best, bestFits, found = p, fits, true
+			if len(fits) <= 2 {
+				return best, bestFits, true // after propagate, nothing beats 2
 			}
 		}
 	}
@@ -215,7 +199,7 @@ func (s *solver) propagate(todo []aoc.Point) bool {
 			ok = false
 		case 1:
 			s.place(p, fits[0])
-			todo = append(todo, neighbours(s.grid, p)...)
+			todo = slices.AppendSeq(todo, s.grid.Neighbors(p))
 		}
 	}
 	return ok
@@ -247,7 +231,7 @@ func (s *solver) search() bool {
 	mark := len(s.trail)
 	for _, ch := range fits {
 		s.place(at, ch)
-		if s.propagate(neighbours(s.grid, at)) && !s.closesEarlyLoop(mark) && s.search() {
+		if s.propagate(slices.Collect(s.grid.Neighbors(at))) && !s.closesEarlyLoop(mark) && s.search() {
 			return true
 		}
 		s.undo(mark)

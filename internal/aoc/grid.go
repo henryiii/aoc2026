@@ -1,6 +1,7 @@
 package aoc
 
 import (
+	"iter"
 	"slices"
 	"strings"
 )
@@ -10,6 +11,16 @@ type Grid [][]byte
 type Point struct {
 	Row, Col int
 }
+
+var (
+	Up    = Point{Row: -1}
+	Right = Point{Col: 1}
+	Down  = Point{Row: 1}
+	Left  = Point{Col: -1}
+)
+
+// Dirs4 lists the orthogonal directions clockwise from Up.
+var Dirs4 = [...]Point{Up, Right, Down, Left}
 
 func (p Point) Add(other Point) Point {
 	return Point{Row: p.Row + other.Row, Col: p.Col + other.Col}
@@ -71,22 +82,28 @@ func (g Grid) At(p Point) (byte, bool) {
 	return g[p.Row][p.Col], true
 }
 
-// Neighbors returns all in-bounds neighbors of p as Points
-func (g Grid) Neighbors(p Point) []Point {
-	directions := []Point{
-		{Row: -1, Col: 0},
-		{Row: 1, Col: 0},
-		{Row: 0, Col: -1},
-		{Row: 0, Col: 1},
-	}
-	var neighbors []Point
-	for _, d := range directions {
-		np := p.Add(d)
-		if g.InBounds(np) {
-			neighbors = append(neighbors, np)
+// All yields every cell in row-major order.
+func (g Grid) All() iter.Seq2[Point, byte] {
+	return func(yield func(Point, byte) bool) {
+		for row, cells := range g {
+			for col, cell := range cells {
+				if !yield(Point{Row: row, Col: col}, cell) {
+					return
+				}
+			}
 		}
 	}
-	return neighbors
+}
+
+// Neighbors yields the in-bounds orthogonal neighbors of p, in Dirs4 order.
+func (g Grid) Neighbors(p Point) iter.Seq[Point] {
+	return func(yield func(Point) bool) {
+		for _, d := range Dirs4 {
+			if n := p.Add(d); g.InBounds(n) && !yield(n) {
+				return
+			}
+		}
+	}
 }
 
 func (g Grid) Set(p Point, b byte) {
@@ -96,11 +113,9 @@ func (g Grid) Set(p Point, b byte) {
 // FindAll returns matching points in row-major order.
 func (g Grid) FindAll(target byte) []Point {
 	var results []Point
-	for row, cells := range g {
-		for col, cell := range cells {
-			if cell == target {
-				results = append(results, Point{Row: row, Col: col})
-			}
+	for p, cell := range g.All() {
+		if cell == target {
+			results = append(results, p)
 		}
 	}
 	return results
