@@ -79,22 +79,6 @@ func candidates(grid aoc.Grid, r, c int) []byte {
 	return fits
 }
 
-// fixOne replaces the first '.' that has exactly one possible pipe.
-func fixOne(grid aoc.Grid) bool {
-	for r, row := range grid {
-		for c, cell := range row {
-			if cell != '.' {
-				continue
-			}
-			if fits := candidates(grid, r, c); len(fits) == 1 {
-				row[c] = fits[0]
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func computeCost(grid aoc.Grid) int {
 	cost := 0
 	for y, row := range grid {
@@ -120,31 +104,31 @@ func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
 	return count, first
 }
 
-func singleCircuit(grid aoc.Grid) bool {
-	numberOfPipes, start := pipeCells(grid)
-	if numberOfPipes == 0 {
-		return false
-	}
-	startMask := pipeByChar[grid[start.Row][start.Col]].mask
-	// Leave the start through its first opening.
+// walk follows the pipes from start and adds each cell to seen.
+// It returns the length of the loop, or false if the path breaks first.
+// Each pipe has two ends, so the walk either breaks or gets back to start.
+func walk(grid aoc.Grid, start aoc.Point, seen map[aoc.Point]bool) (int, bool) {
+	mask := pipeByChar[grid[start.Row][start.Col]].mask
 	dir := dirs[0]
 	for _, d := range dirs {
-		if startMask&d.bit != 0 {
+		if mask&d.bit != 0 {
 			dir = d
 			break
 		}
 	}
+	seen[start] = true
 	current := start
-	for visited := range numberOfPipes {
+	for steps := 1; ; steps++ {
 		current = current.Add(dir.delta)
 		cell, ok := grid.At(current.Row, current.Col)
-		mask := pipeByChar[cell].mask
+		mask = pipeByChar[cell].mask
 		if !ok || mask&dir.opposite == 0 {
-			return false
+			return 0, false
 		}
 		if current == start {
-			return visited+1 == numberOfPipes
+			return steps, true
 		}
+		seen[current] = true
 		// Leave through the opening we did not enter by.
 		for _, d := range dirs {
 			if mask&d.bit != 0 && d.bit != dir.opposite {
@@ -153,35 +137,143 @@ func singleCircuit(grid aoc.Grid) bool {
 			}
 		}
 	}
-	return false
 }
 
-func fullySolve(grid aoc.Grid) (aoc.Grid, bool) {
-	for fixOne(grid) {
+func singleCircuit(grid aoc.Grid) bool {
+	count, start := pipeCells(grid)
+	if count == 0 {
+		return false
 	}
-	// Try each pipe that fits the first '.', recursively.
+	n, closed := walk(grid, start, map[aoc.Point]bool{})
+	return closed && n == count
+}
+
+func neighbours(grid aoc.Grid, p aoc.Point) []aoc.Point {
+	var ns []aoc.Point
+	for _, d := range dirs {
+		if n := p.Add(d.delta); grid.InBounds(n.Row, n.Col) {
+			ns = append(ns, n)
+		}
+	}
+	return ns
+}
+
+// mostConstrained returns the '.' with the fewest candidates.
+// It returns false if no '.' is left.
+func mostConstrained(grid aoc.Grid) (aoc.Point, []byte, bool) {
+	var best aoc.Point
+	var bestFits []byte
+	found := false
 	for r, row := range grid {
 		for c, cell := range row {
 			if cell != '.' {
 				continue
 			}
-			for _, p := range candidates(grid, r, c) {
-				next := grid.Copy()
-				next[r][c] = p
-				if solved, ok := fullySolve(next); ok {
-					return solved, true
+			fits := candidates(grid, r, c)
+			if !found || len(fits) < len(bestFits) {
+				best, bestFits, found = aoc.Point{Row: r, Col: c}, fits, true
+				if len(fits) <= 2 {
+					return best, bestFits, true // after propagate, nothing beats 2
 				}
 			}
-			return grid, false
 		}
 	}
-	return grid, singleCircuit(grid)
+	return best, bestFits, found
+}
+
+// solver fills cells in place. The trail lists the filled cells,
+// so that a failed guess can be undone.
+type solver struct {
+	grid   aoc.Grid
+	trail  []aoc.Point
+	target int // cells that must end up on the loop: pipes and '.'
+}
+
+func (s *solver) place(p aoc.Point, ch byte) {
+	s.grid[p.Row][p.Col] = ch
+	s.trail = append(s.trail, p)
+}
+
+// undo clears every cell placed after the trail had length mark.
+func (s *solver) undo(mark int) {
+	for _, p := range s.trail[mark:] {
+		s.grid[p.Row][p.Col] = '.'
+	}
+	s.trail = s.trail[:mark]
+}
+
+// propagate places every forced pipe, starting from the cells in todo.
+// It returns false if some '.' has no candidates. It still places the
+// other forced pipes in that case, as part A needs.
+func (s *solver) propagate(todo []aoc.Point) bool {
+	ok := true
+	for len(todo) > 0 {
+		p := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if s.grid[p.Row][p.Col] != '.' {
+			continue
+		}
+		switch fits := candidates(s.grid, p.Row, p.Col); len(fits) {
+		case 0:
+			ok = false
+		case 1:
+			s.place(p, fits[0])
+			todo = append(todo, neighbours(s.grid, p)...)
+		}
+	}
+	return ok
+}
+
+// closesEarlyLoop reports whether a cell placed after mark closes a loop
+// that does not hold every cell. A new loop must go through a new cell.
+func (s *solver) closesEarlyLoop(mark int) bool {
+	// A cell seen in an earlier walk is on an open path or a checked loop.
+	seen := map[aoc.Point]bool{}
+	for _, p := range s.trail[mark:] {
+		if seen[p] {
+			continue
+		}
+		if n, closed := walk(s.grid, p, seen); closed && n != s.target {
+			return true
+		}
+	}
+	return false
+}
+
+// search guesses a pipe for the most constrained '.', recursively.
+// It leaves the grid filled if it succeeds and undone if it fails.
+func (s *solver) search() bool {
+	at, fits, ok := mostConstrained(s.grid)
+	if !ok {
+		return singleCircuit(s.grid)
+	}
+	mark := len(s.trail)
+	for _, ch := range fits {
+		s.place(at, ch)
+		if s.propagate(neighbours(s.grid, at)) && !s.closesEarlyLoop(mark) && s.search() {
+			return true
+		}
+		s.undo(mark)
+	}
+	return false
+}
+
+// fullySolve fills every '.' so that the pipes form one loop.
+// It changes grid.
+func fullySolve(grid aoc.Grid) (aoc.Grid, bool) {
+	numPipes, _ := pipeCells(grid)
+	dots := grid.FindAll('.')
+	s := &solver{grid: grid, target: numPipes + len(dots)}
+	if !s.propagate(dots) || s.closesEarlyLoop(0) {
+		return grid, false
+	}
+	return grid, s.search()
 }
 
 func solve(input string) (int, int, error) {
 	grid := parseInput(input)
-	for fixOne(grid) {
-	}
+	// Part A keeps cells with no candidates.
+	(&solver{grid: grid}).propagate(grid.FindAll('.'))
 	solved, ok := fullySolve(grid.Copy())
 	if !ok {
 		return 0, 0, errors.New("no single circuit found")
