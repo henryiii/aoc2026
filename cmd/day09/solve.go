@@ -14,10 +14,12 @@ const (
 	left
 )
 
-var dirs = [...]struct {
+type direction struct {
 	bit, opposite int
 	delta         aoc.Point
-}{
+}
+
+var dirs = [...]direction{
 	{up, down, aoc.Point{Row: -1}},
 	{right, left, aoc.Point{Col: 1}},
 	{down, up, aoc.Point{Row: 1}},
@@ -41,27 +43,33 @@ var pipes = []pipe{
 }
 
 // pipeByChar gives the zero pipe (no openings, no cost) for non-pipes.
-var pipeByChar = map[byte]pipe{}
-
-func init() {
+var pipeByChar = func() (table [256]pipe) {
 	for _, p := range pipes {
-		pipeByChar[p.ch] = p
+		table[p.ch] = p
 	}
-}
+	return table
+}()
 
 func isPipe(c byte) bool {
 	return pipeByChar[c].mask != 0
 }
 
-func parseInput(input string) aoc.Grid {
-	return aoc.ParseGrid(input)
+// exit returns the first direction in mask other than except.
+func exit(mask, except int) direction {
+	for _, d := range dirs {
+		if mask&d.bit != 0 && d.bit != except {
+			return d
+		}
+	}
+	return dirs[0]
 }
 
-// candidates returns the pipes that fit the '.' at (r, c).
-func candidates(grid aoc.Grid, r, c int) []byte {
+// candidates returns the pipes that fit the '.' at p.
+func candidates(grid aoc.Grid, p aoc.Point) []byte {
 	open, required := 0, 0
 	for _, d := range dirs {
-		n := grid.AtDefault(r+d.delta.Row, c+d.delta.Col, '#')
+		// Out of bounds gives 0, which is not '.' and has no openings.
+		n, _ := grid.At(p.Add(d.delta))
 		switch {
 		case n == '.':
 			open |= d.bit
@@ -81,9 +89,9 @@ func candidates(grid aoc.Grid, r, c int) []byte {
 
 func computeCost(grid aoc.Grid) int {
 	cost := 0
-	for y, row := range grid {
-		for x, c := range row {
-			cost += pipeByChar[c].cost * (1 + y + 1000*x)
+	for r, row := range grid {
+		for c, cell := range row {
+			cost += pipeByChar[cell].cost * (1 + r + 1000*c)
 		}
 	}
 	return cost
@@ -108,34 +116,22 @@ func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
 // It returns the length of the loop, or false if the path breaks first.
 // Each pipe has two ends, so the walk either breaks or gets back to start.
 func walk(grid aoc.Grid, start aoc.Point, seen map[aoc.Point]bool) (int, bool) {
-	mask := pipeByChar[grid[start.Row][start.Col]].mask
-	dir := dirs[0]
-	for _, d := range dirs {
-		if mask&d.bit != 0 {
-			dir = d
-			break
-		}
-	}
+	cell, _ := grid.At(start)
+	dir := exit(pipeByChar[cell].mask, 0)
 	seen[start] = true
 	current := start
 	for steps := 1; ; steps++ {
 		current = current.Add(dir.delta)
-		cell, ok := grid.At(current.Row, current.Col)
-		mask = pipeByChar[cell].mask
-		if !ok || mask&dir.opposite == 0 {
+		cell, _ := grid.At(current)
+		mask := pipeByChar[cell].mask
+		if mask&dir.opposite == 0 {
 			return 0, false
 		}
 		if current == start {
 			return steps, true
 		}
 		seen[current] = true
-		// Leave through the opening we did not enter by.
-		for _, d := range dirs {
-			if mask&d.bit != 0 && d.bit != dir.opposite {
-				dir = d
-				break
-			}
-		}
+		dir = exit(mask, dir.opposite)
 	}
 }
 
@@ -151,7 +147,7 @@ func singleCircuit(grid aoc.Grid) bool {
 func neighbours(grid aoc.Grid, p aoc.Point) []aoc.Point {
 	var ns []aoc.Point
 	for _, d := range dirs {
-		if n := p.Add(d.delta); grid.InBounds(n.Row, n.Col) {
+		if n := p.Add(d.delta); grid.InBounds(n) {
 			ns = append(ns, n)
 		}
 	}
@@ -169,9 +165,10 @@ func mostConstrained(grid aoc.Grid) (aoc.Point, []byte, bool) {
 			if cell != '.' {
 				continue
 			}
-			fits := candidates(grid, r, c)
+			p := aoc.Point{Row: r, Col: c}
+			fits := candidates(grid, p)
 			if !found || len(fits) < len(bestFits) {
-				best, bestFits, found = aoc.Point{Row: r, Col: c}, fits, true
+				best, bestFits, found = p, fits, true
 				if len(fits) <= 2 {
 					return best, bestFits, true // after propagate, nothing beats 2
 				}
@@ -190,14 +187,14 @@ type solver struct {
 }
 
 func (s *solver) place(p aoc.Point, ch byte) {
-	s.grid[p.Row][p.Col] = ch
+	s.grid.Set(p, ch)
 	s.trail = append(s.trail, p)
 }
 
 // undo clears every cell placed after the trail had length mark.
 func (s *solver) undo(mark int) {
 	for _, p := range s.trail[mark:] {
-		s.grid[p.Row][p.Col] = '.'
+		s.grid.Set(p, '.')
 	}
 	s.trail = s.trail[:mark]
 }
@@ -210,10 +207,10 @@ func (s *solver) propagate(todo []aoc.Point) bool {
 	for len(todo) > 0 {
 		p := todo[len(todo)-1]
 		todo = todo[:len(todo)-1]
-		if s.grid[p.Row][p.Col] != '.' {
+		if cell, _ := s.grid.At(p); cell != '.' {
 			continue
 		}
-		switch fits := candidates(s.grid, p.Row, p.Col); len(fits) {
+		switch fits := candidates(s.grid, p); len(fits) {
 		case 0:
 			ok = false
 		case 1:
@@ -258,24 +255,20 @@ func (s *solver) search() bool {
 	return false
 }
 
-// fullySolve fills every '.' so that the pipes form one loop.
-// It changes grid.
-func fullySolve(grid aoc.Grid) (aoc.Grid, bool) {
+// fullySolve fills every '.' in place so that the pipes form one loop.
+func fullySolve(grid aoc.Grid) bool {
 	numPipes, _ := pipeCells(grid)
 	dots := grid.FindAll('.')
 	s := &solver{grid: grid, target: numPipes + len(dots)}
-	if !s.propagate(dots) || s.closesEarlyLoop(0) {
-		return grid, false
-	}
-	return grid, s.search()
+	return s.propagate(dots) && !s.closesEarlyLoop(0) && s.search()
 }
 
 func solve(input string) (int, int, error) {
-	grid := parseInput(input)
+	grid := aoc.ParseGrid(input)
 	// Part A keeps cells with no candidates.
 	(&solver{grid: grid}).propagate(grid.FindAll('.'))
-	solved, ok := fullySolve(grid.Copy())
-	if !ok {
+	solved := grid.Copy()
+	if !fullySolve(solved) {
 		return 0, 0, errors.New("no single circuit found")
 	}
 	return computeCost(grid), computeCost(solved), nil
@@ -288,7 +281,7 @@ func (g pipeGrid) String() string {
 	var sb strings.Builder
 	for _, row := range g {
 		for _, c := range row {
-			if p, ok := pipeByChar[c]; ok {
+			if p := pipeByChar[c]; p.box != 0 {
 				sb.WriteRune(p.box)
 			} else {
 				sb.WriteByte(c)

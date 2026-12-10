@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/henryiii/aoc2026/internal/aoc"
+)
 
 const inp1 = `
 ...#..
@@ -60,7 +64,7 @@ func TestCost(t *testing.T) {
 F-7
 |#|
 L-J`
-	grid := parseInput(input)
+	grid := aoc.ParseGrid(input)
 	cost := computeCost(grid)
 	if cost != 50104 {
 		t.Errorf("computeCost = %d, expected 50104", cost)
@@ -69,10 +73,12 @@ L-J`
 
 func TestFullSolve(t *testing.T) {
 	input := inp1
-	grid := parseInput(input)
-	fullySolvedGrid, _ := fullySolve(grid)
-	gotB := computeCost(fullySolvedGrid)
-	t.Logf("fully solved grid:\n%s", pipeGrid(fullySolvedGrid))
+	grid := aoc.ParseGrid(input)
+	if !fullySolve(grid) {
+		t.Fatal("fullySolve failed")
+	}
+	gotB := computeCost(grid)
+	t.Logf("fully solved grid:\n%s", pipeGrid(grid))
 	if gotB != wantB1 {
 		t.Errorf("solveB = %d, expected %d", gotB, wantB1)
 	}

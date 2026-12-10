@@ -48,12 +48,12 @@ func (g Grid) Copy() Grid {
 	return copied
 }
 
-func (g Grid) InBounds(row, col int) bool {
-	return row >= 0 && row < len(g) &&
-		col >= 0 && col < len(g[row])
+func (g Grid) InBounds(p Point) bool {
+	return p.Row >= 0 && p.Row < len(g) &&
+		p.Col >= 0 && p.Col < len(g[p.Row])
 }
 
-// Support convertion to string / printing
+// String implements fmt.Stringer.
 func (g Grid) String() string {
 	var sb strings.Builder
 	for _, row := range g {
@@ -63,18 +63,16 @@ func (g Grid) String() string {
 	return sb.String()
 }
 
-func (g Grid) At(row, col int) (byte, bool) {
-	if !g.InBounds(row, col) {
+// At returns the cell at p, or 0 and false if p is out of bounds.
+func (g Grid) At(p Point) (byte, bool) {
+	if !g.InBounds(p) {
 		return 0, false
 	}
-	return g[row][col], true
+	return g[p.Row][p.Col], true
 }
 
-func (g Grid) AtDefault(row, col int, def byte) byte {
-	if !g.InBounds(row, col) {
-		return def
-	}
-	return g[row][col]
+func (g Grid) Set(p Point, b byte) {
+	g[p.Row][p.Col] = b
 }
 
 // FindAll returns matching points in row-major order.
