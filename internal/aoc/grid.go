@@ -42,11 +42,24 @@ func (g Grid) InBounds(row, col int) bool {
 		col >= 0 && col < len(g[row])
 }
 
+func (g Grid) PrintGrid() {
+	for _, row := range g {
+		println(string(row))
+	}
+}
+
 func (g Grid) At(row, col int) (byte, bool) {
 	if !g.InBounds(row, col) {
 		return 0, false
 	}
 	return g[row][col], true
+}
+
+func (g Grid) AtDefault(row, col int, def byte) byte {
+	if !g.InBounds(row, col) {
+		return def
+	}
+	return g[row][col]
 }
 
 // FindAll returns matching points in row-major order.
