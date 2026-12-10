@@ -30,7 +30,7 @@ const inp = `
 #########################`
 
 const wantA = 48384
-const wantB = 0
+const wantB = 21 * 16 * 34
 
 func TestSolve(t *testing.T) {
 	gotA, gotB, err := solve(inp)
