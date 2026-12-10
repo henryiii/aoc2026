@@ -191,7 +191,7 @@ func (s *solver) propagate(todo []aoc.Point) bool {
 	for len(todo) > 0 {
 		p := todo[len(todo)-1]
 		todo = todo[:len(todo)-1]
-		if cell, _ := s.grid.At(p); cell != '.' {
+		if s.grid.Get(p) != '.' {
 			continue
 		}
 		switch fits := candidates(s.grid, p); len(fits) {

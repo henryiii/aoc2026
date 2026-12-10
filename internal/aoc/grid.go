@@ -82,6 +82,11 @@ func (g Grid) At(p Point) (byte, bool) {
 	return g[p.Row][p.Col], true
 }
 
+// Get returns the cell at p, which must be in bounds.
+func (g Grid) Get(p Point) byte {
+	return g[p.Row][p.Col]
+}
+
 // All yields every cell in row-major order.
 func (g Grid) All() iter.Seq2[Point, byte] {
 	return func(yield func(Point, byte) bool) {
@@ -119,4 +124,26 @@ func (g Grid) FindAll(target byte) []Point {
 		}
 	}
 	return results
+}
+
+// Distances returns the steps from the nearest source to each reachable
+// cell, moving orthogonally through passable cells.
+func (g Grid) Distances(sources []Point, passable func(byte) bool) map[Point]int {
+	dist := make(map[Point]int, len(sources))
+	for _, s := range sources {
+		dist[s] = 0
+	}
+	queue := slices.Clone(sources)
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for n := range g.Neighbors(p) {
+			if _, seen := dist[n]; seen || !passable(g.Get(n)) {
+				continue
+			}
+			dist[n] = dist[p] + 1
+			queue = append(queue, n)
+		}
+	}
+	return dist
 }

@@ -3,37 +3,17 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/henryiii/aoc2026/internal/aoc"
 )
 
-// distances returns the steps from the nearest source to each reachable cell.
-func distances(grid aoc.Grid, sources []aoc.Point) map[aoc.Point]int {
-	dist := make(map[aoc.Point]int)
-	for _, s := range sources {
-		dist[s] = 0
-	}
-	queue := slices.Clone(sources)
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		for n := range grid.Neighbors(p) {
-			if _, seen := dist[n]; seen || grid[n.Row][n.Col] == '#' {
-				continue
-			}
-			dist[n] = dist[p] + 1
-			queue = append(queue, n)
-		}
-	}
-	return dist
-}
+func notWall(b byte) bool { return b != '#' }
 
 // minMoves sums the steps from each robot ('@') to its nearest shelter ('S').
 // It searches from the shelters, so one search covers every robot.
 func minMoves(grid aoc.Grid) int {
-	dist := distances(grid, grid.FindAll('S'))
+	dist := grid.Distances(grid.FindAll('S'), notWall)
 	total := 0
 	for _, robot := range grid.FindAll('@') {
 		d, ok := dist[robot]
@@ -50,7 +30,7 @@ func minMoves(grid aoc.Grid) int {
 func step(grid aoc.Grid, robots []aoc.Point, dir aoc.Point) []aoc.Point {
 	moved := make([]aoc.Point, len(robots))
 	for i, r := range robots {
-		if n := r.Add(dir); grid[n.Row][n.Col] != '#' {
+		if n := r.Add(dir); notWall(grid.Get(n)) {
 			r = n
 		}
 		moved[i] = r
@@ -88,7 +68,7 @@ func inSyncMoves(grid aoc.Grid) int {
 		robots []aoc.Point
 		moves  int
 	}
-	dist := distances(grid, grid.FindAll('S'))
+	dist := grid.Distances(grid.FindAll('S'), notWall)
 	robots := grid.FindAll('@')
 	best := map[string]int{key(robots): 0}
 	buckets := map[int][]state{maxDist(dist, robots): {{robots, 0}}}
