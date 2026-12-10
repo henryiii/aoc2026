@@ -71,15 +71,7 @@ func invert(universe map[int][]int, input map[int]bool) map[int]bool {
 	return inverted
 }
 
-func makeEmptyGrid(rows, cols int) [][]int {
-	grid := make([][]int, rows)
-	for i := range grid {
-		grid[i] = make([]int, cols)
-	}
-	return grid
-}
-
-func makeGrid(connections map[int][]int, size int) [][]int {
+func makeGrid(connections map[int][]int, size int) aoc.Grid[int] {
 	var corner int
 	var cornerNeighbors []int
 	for node, neighbors := range connections {
@@ -92,7 +84,7 @@ func makeGrid(connections map[int][]int, size int) [][]int {
 		panic("expected a corner node")
 	}
 
-	grid := makeEmptyGrid(size, size)
+	grid := aoc.NewGrid[int](size, size)
 	grid[0][0] = corner
 	grid[0][1] = cornerNeighbors[0]
 	grid[1][0] = cornerNeighbors[1]
@@ -140,16 +132,6 @@ func sharedNeighbor(a, b []int, diagonal int) int {
 	panic("expected a shared neighbor")
 }
 
-func indexGrid(grid [][]int) map[int]aoc.Point {
-	positions := make(map[int]aoc.Point)
-	for row, cells := range grid {
-		for col, id := range cells {
-			positions[id] = aoc.Point{Row: row, Col: col}
-		}
-	}
-	return positions
-}
-
 func solve(input string, target int, references [3]aoc.Point) (int, string, error) {
 	connections, err := makeConnections(input)
 	if err != nil {
@@ -174,7 +156,10 @@ func solve(input string, target int, references [3]aoc.Point) (int, string, erro
 
 	// Part 2
 	grid := makeGrid(connections, size)
-	positions := indexGrid(grid)
+	positions := make(map[int]aoc.Point, nodeCount)
+	for p, id := range grid.All() {
+		positions[id] = p
+	}
 
 	origin := positions[1]
 	basis2 := positions[2].Sub(origin)

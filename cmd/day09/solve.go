@@ -66,7 +66,7 @@ func exit(mask, except int) direction {
 }
 
 // candidates returns the pipes that fit the '.' at p.
-func candidates(grid aoc.Grid, p aoc.Point) []byte {
+func candidates(grid aoc.Grid[byte], p aoc.Point) []byte {
 	open, required := 0, 0
 	for _, d := range dirs {
 		// Out of bounds gives 0, which is not '.' and has no openings.
@@ -88,7 +88,7 @@ func candidates(grid aoc.Grid, p aoc.Point) []byte {
 	return fits
 }
 
-func computeCost(grid aoc.Grid) int {
+func computeCost(grid aoc.Grid[byte]) int {
 	cost := 0
 	for p, cell := range grid.All() {
 		cost += pipeByChar[cell].cost * (1 + p.Row + 1000*p.Col)
@@ -97,7 +97,7 @@ func computeCost(grid aoc.Grid) int {
 }
 
 // pipeCells returns the number of pipes and the position of the first one.
-func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
+func pipeCells(grid aoc.Grid[byte]) (count int, first aoc.Point) {
 	for p, cell := range grid.All() {
 		if isPipe(cell) {
 			if count == 0 {
@@ -112,7 +112,7 @@ func pipeCells(grid aoc.Grid) (count int, first aoc.Point) {
 // walk follows the pipes from start and adds each cell to seen.
 // It returns the length of the loop, or false if the path breaks first.
 // Each pipe has two ends, so the walk either breaks or gets back to start.
-func walk(grid aoc.Grid, start aoc.Point, seen map[aoc.Point]bool) (int, bool) {
+func walk(grid aoc.Grid[byte], start aoc.Point, seen map[aoc.Point]bool) (int, bool) {
 	cell, _ := grid.At(start)
 	dir := exit(pipeByChar[cell].mask, 0)
 	seen[start] = true
@@ -132,7 +132,7 @@ func walk(grid aoc.Grid, start aoc.Point, seen map[aoc.Point]bool) (int, bool) {
 	}
 }
 
-func singleCircuit(grid aoc.Grid) bool {
+func singleCircuit(grid aoc.Grid[byte]) bool {
 	count, start := pipeCells(grid)
 	if count == 0 {
 		return false
@@ -143,7 +143,7 @@ func singleCircuit(grid aoc.Grid) bool {
 
 // mostConstrained returns the '.' with the fewest candidates.
 // It returns false if no '.' is left.
-func mostConstrained(grid aoc.Grid) (aoc.Point, []byte, bool) {
+func mostConstrained(grid aoc.Grid[byte]) (aoc.Point, []byte, bool) {
 	var best aoc.Point
 	var bestFits []byte
 	found := false
@@ -165,7 +165,7 @@ func mostConstrained(grid aoc.Grid) (aoc.Point, []byte, bool) {
 // solver fills cells in place. The trail lists the filled cells,
 // so that a failed guess can be undone.
 type solver struct {
-	grid   aoc.Grid
+	grid   aoc.Grid[byte]
 	trail  []aoc.Point
 	target int // cells that must end up on the loop: pipes and '.'
 }
@@ -240,7 +240,7 @@ func (s *solver) search() bool {
 }
 
 // fullySolve fills every '.' in place so that the pipes form one loop.
-func fullySolve(grid aoc.Grid) bool {
+func fullySolve(grid aoc.Grid[byte]) bool {
 	numPipes, _ := pipeCells(grid)
 	dots := grid.FindAll('.')
 	s := &solver{grid: grid, target: numPipes + len(dots)}
@@ -259,7 +259,7 @@ func solve(input string) (int, int, error) {
 }
 
 // pipeGrid prints pipes with box-drawing characters.
-type pipeGrid aoc.Grid
+type pipeGrid aoc.Grid[byte]
 
 func (g pipeGrid) String() string {
 	var sb strings.Builder

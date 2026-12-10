@@ -12,7 +12,7 @@ func notWall(b byte) bool { return b != '#' }
 
 // minMoves sums the steps from each robot ('@') to its nearest shelter ('S').
 // It searches from the shelters, so one search covers every robot.
-func minMoves(grid aoc.Grid) int {
+func minMoves(grid aoc.Grid[byte]) int {
 	dist := grid.Distances(grid.FindAll('S'), notWall)
 	total := 0
 	for _, robot := range grid.FindAll('@') {
@@ -27,7 +27,7 @@ func minMoves(grid aoc.Grid) int {
 
 // step moves every robot one cell in dir, unless a wall blocks it.
 // The border is all wall, so no bounds check is needed.
-func step(grid aoc.Grid, robots []aoc.Point, dir aoc.Point) []aoc.Point {
+func step(grid aoc.Grid[byte], robots []aoc.Point, dir aoc.Point) []aoc.Point {
 	moved := make([]aoc.Point, len(robots))
 	for i, r := range robots {
 		if n := r.Add(dir); notWall(grid.Get(n)) {
@@ -63,7 +63,7 @@ func maxDist(dist map[aoc.Point]int, robots []aoc.Point) int {
 // inSyncMoves is an A* search over robot sets. maxDist is the heuristic,
 // and each step changes it by at most one, so the total cost never drops.
 // That lets buckets indexed by total cost replace a priority queue.
-func inSyncMoves(grid aoc.Grid) int {
+func inSyncMoves(grid aoc.Grid[byte]) int {
 	type state struct {
 		robots []aoc.Point
 		moves  int
