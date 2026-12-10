@@ -46,11 +46,12 @@ func minMoves(grid aoc.Grid) int {
 }
 
 // step moves every robot one cell in dir, unless a wall blocks it.
+// The border is all wall, so no bounds check is needed.
 func step(grid aoc.Grid, robots []aoc.Point, dir aoc.Point) []aoc.Point {
 	moved := make([]aoc.Point, len(robots))
 	for i, r := range robots {
-		if b, ok := grid.At(r.Add(dir)); ok && b != '#' {
-			r = r.Add(dir)
+		if n := r.Add(dir); grid[n.Row][n.Col] != '#' {
+			r = n
 		}
 		moved[i] = r
 	}
