@@ -9,164 +9,140 @@ import (
 	"strings"
 )
 
-type If interface {
-	Condition(int) bool
-}
+const target = 2026
 
-type None struct{}
-
-type Greater struct {
-	Amount int
-}
-
-type Less struct {
-	Amount int
-}
-
-func (g Greater) Condition(acc int) bool {
-	return acc > g.Amount
-}
-
-func (l Less) Condition(acc int) bool {
-	return acc < l.Amount
-}
-
-func (None) Condition(int) bool {
-	return true
-}
-
-type Cmd struct {
-	Add   bool
-	Value int
-	If    If
-}
-
-func (c Cmd) Apply(acc int) int {
-	if c.If.Condition(acc) {
-		if c.Add {
-			return acc + c.Value
-		} else {
-			return c.Value - acc
-		}
-	}
-	return acc
-}
-
+// interval is an inclusive range of integers.
 type interval struct {
-	first int
-	last  int
+	first, last int
 }
 
-func appendIntersection(intervals []interval, a, b interval) []interval {
-	first, last := max(a.first, b.first), min(a.last, b.last)
-	if first <= last {
-		return append(intervals, interval{first, last})
-	}
-	return intervals
+func (i interval) contains(n int) bool {
+	return i.first <= n && n <= i.last
 }
 
-func (c Cmd) Reverse(outputs []interval) []interval {
-	applied := interval{math.MinInt, math.MaxInt}
-	skipped := interval{1, 0}
-	switch condition := c.If.(type) {
-	case Less:
-		skipped = interval{condition.Amount, math.MaxInt}
-		applied = interval{1, 0}
-		if condition.Amount > math.MinInt {
-			applied = interval{math.MinInt, condition.Amount - 1}
-		}
-	case Greater:
-		skipped = interval{math.MinInt, condition.Amount}
-		applied = interval{1, 0}
-		if condition.Amount < math.MaxInt {
-			applied = interval{condition.Amount + 1, math.MaxInt}
-		}
-	}
+// command is "acc = acc + value" or, if negate is set, "acc = value - acc".
+// It only changes acc values inside when.
+type command struct {
+	negate bool
+	value  int
+	when   interval
+}
 
-	inputs := make([]interval, 0, len(outputs))
-	for _, output := range outputs {
-		inputs = appendIntersection(inputs, output, skipped)
-		var first, last int
-		if c.Add {
-			first, last = output.first-c.Value, output.last-c.Value
-		} else {
-			first, last = c.Value-output.last, c.Value-output.first
+func (c command) apply(acc int) int {
+	switch {
+	case !c.when.contains(acc):
+		return acc
+	case c.negate:
+		return c.value - acc
+	default:
+		return acc + c.value
+	}
+}
+
+// reverse returns the inputs that produce the given outputs. Both are sorted
+// and disjoint.
+func (c command) reverse(outputs []interval) []interval {
+	var inputs []interval
+	for _, out := range outputs {
+		// Values outside when pass through unchanged.
+		if out.first < c.when.first {
+			inputs = append(inputs, interval{out.first, min(out.last, c.when.first-1)})
 		}
-		if first <= last {
-			inputs = appendIntersection(inputs, interval{first, last}, applied)
-		} else {
-			// The inverse wraps across the integer limits.
-			inputs = appendIntersection(inputs, interval{math.MinInt, last}, applied)
-			inputs = appendIntersection(inputs, interval{first, math.MaxInt}, applied)
+		if out.last > c.when.last {
+			inputs = append(inputs, interval{max(out.first, c.when.last+1), out.last})
+		}
+
+		in := interval{out.first - c.value, out.last - c.value}
+		if c.negate {
+			in = interval{c.value - out.last, c.value - out.first}
+		}
+		in = interval{max(in.first, c.when.first), min(in.last, c.when.last)}
+		if in.first <= in.last {
+			inputs = append(inputs, in)
 		}
 	}
 
 	slices.SortFunc(inputs, func(a, b interval) int {
 		return cmp.Compare(a.first, b.first)
 	})
+	// Join adjacent intervals, or the count can double with each command.
 	merged := inputs[:0]
-	for _, current := range inputs {
-		if len(merged) > 0 {
-			last := &merged[len(merged)-1]
-			if current.first <= last.last || current.first == last.last+1 {
-				last.last = max(last.last, current.last)
-				continue
-			}
+	for _, in := range inputs {
+		if n := len(merged); n > 0 && merged[n-1].last+1 == in.first {
+			merged[n-1].last = in.last
+		} else {
+			merged = append(merged, in)
 		}
-		merged = append(merged, current)
 	}
 	return merged
 }
 
-func parseSingle(input string) Cmd {
-	parts := strings.Split(input, " ")
-	add := parts[3] == "+"
-	var value int
-	if add {
-		value, _ = strconv.Atoi(parts[4])
-	} else {
-		value, _ = strconv.Atoi(parts[2])
+// parseLine reads "acc = acc + N" or "acc = N - acc", with an optional
+// "if acc < M" or "if acc > M" suffix.
+func parseLine(line string) (command, error) {
+	fields := strings.Fields(line)
+	if len(fields) != 5 && len(fields) != 9 {
+		return command{}, fmt.Errorf("malformed command %q", line)
 	}
-	if len(parts) > 5 {
-		if parts[7] == "<" {
-			amount, _ := strconv.Atoi(parts[8])
-			return Cmd{Add: add, Value: value, If: Less{Amount: amount}}
-		} else {
-			amount, _ := strconv.Atoi(parts[8])
-			return Cmd{Add: add, Value: value, If: Greater{Amount: amount}}
+
+	cmd := command{when: interval{math.MinInt, math.MaxInt}}
+	number := fields[4]
+	if fields[3] == "-" {
+		cmd.negate = true
+		number = fields[2]
+	}
+	var err error
+	if cmd.value, err = strconv.Atoi(number); err != nil {
+		return command{}, fmt.Errorf("command %q: %w", line, err)
+	}
+
+	if len(fields) == 9 {
+		limit, err := strconv.Atoi(fields[8])
+		if err != nil {
+			return command{}, fmt.Errorf("command %q: %w", line, err)
+		}
+		switch fields[7] {
+		case "<":
+			cmd.when.last = limit - 1
+		case ">":
+			cmd.when.first = limit + 1
+		default:
+			return command{}, fmt.Errorf("command %q: unknown comparison %q", line, fields[7])
 		}
 	}
-	return Cmd{Add: add, Value: value, If: None{}}
+	return cmd, nil
 }
 
-func parse(input string) []Cmd {
-	input = strings.TrimSpace(input)
-	cmds := []Cmd{}
-	for line := range strings.Lines(input) {
-		cmd := parseSingle(strings.TrimSpace(line))
+func parse(input string) ([]command, error) {
+	var cmds []command
+	for line := range strings.Lines(strings.TrimSpace(input)) {
+		cmd, err := parseLine(line)
+		if err != nil {
+			return nil, err
+		}
 		cmds = append(cmds, cmd)
 	}
-	return cmds
+	return cmds, nil
 }
 
 func solve(input string) (int, int, error) {
-	acc := 2026
-	cmds := parse(input)
-	for _, cmd := range cmds {
-		acc = cmd.Apply(acc)
+	cmds, err := parse(input)
+	if err != nil {
+		return 0, 0, err
 	}
 
-	reverse := []interval{{2026, 2026}}
+	acc := target
+	for _, cmd := range cmds {
+		acc = cmd.apply(acc)
+	}
+
+	starts := []interval{{target, target}}
 	for _, cmd := range slices.Backward(cmds) {
-		reverse = cmd.Reverse(reverse)
+		starts = cmd.reverse(starts)
 	}
 	count := 0
-	for _, r := range reverse {
-		width := uint(r.last) - uint(r.first)
-		if width >= uint(math.MaxInt-count) {
-			return acc, 0, fmt.Errorf("part two count exceeds int range")
-		}
-		count += int(width) + 1
+	for _, s := range starts {
+		count += s.last - s.first + 1
 	}
 	return acc, count, nil
 }

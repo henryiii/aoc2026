@@ -24,6 +24,23 @@ acc = acc + -359`
 const wantA = 3545
 const wantB = 40
 
+func mustParseLine(t *testing.T, line string) command {
+	t.Helper()
+	cmd, err := parseLine(line)
+	if err != nil {
+		t.Fatalf("parseLine(%q): %v", line, err)
+	}
+	return cmd
+}
+
+func TestParseLineError(t *testing.T) {
+	for _, line := range []string{"", "acc = acc + x", "acc = acc + 1 if acc = 2"} {
+		if _, err := parseLine(line); err == nil {
+			t.Errorf("parseLine(%q) = nil error, expected an error", line)
+		}
+	}
+}
+
 func TestSolve(t *testing.T) {
 	gotA, gotB, err := solve(inp)
 	if err != nil {
@@ -54,9 +71,8 @@ func TestSolveLargeRange(t *testing.T) {
 }
 
 func TestReverse(t *testing.T) {
-	line := "acc = acc + 48 if acc < 2000"
-	cmd := parseSingle(line)
-	reverse := cmd.Reverse([]interval{{2026, 2026}})
+	cmd := mustParseLine(t, "acc = acc + 48 if acc < 2000")
+	reverse := cmd.reverse([]interval{{2026, 2026}})
 	want := []interval{{2026 - 48, 2026 - 48}, {2026, 2026}}
 	if !slices.Equal(reverse, want) {
 		t.Errorf("reverse(2026) = %v, expected %v", reverse, want)
@@ -64,9 +80,8 @@ func TestReverse(t *testing.T) {
 }
 
 func TestReverse2(t *testing.T) {
-	line := "acc = 3000 - acc if acc < 2000"
-	cmd := parseSingle(line)
-	reverse := cmd.Reverse([]interval{{2026, 2026}})
+	cmd := mustParseLine(t, "acc = 3000 - acc if acc < 2000")
+	reverse := cmd.reverse([]interval{{2026, 2026}})
 	want := []interval{{3000 - 2026, 3000 - 2026}, {2026, 2026}}
 	if !slices.Equal(reverse, want) {
 		t.Errorf("reverse(2026) = %v, expected %v", reverse, want)
@@ -74,7 +89,7 @@ func TestReverse2(t *testing.T) {
 }
 
 func TestReverseConditional(t *testing.T) {
-	cmd := parseSingle("acc = acc + 48 if acc < 2000")
+	cmd := mustParseLine(t, "acc = acc + 48 if acc < 2000")
 	for _, tc := range []struct {
 		output int
 		want   []interval
@@ -83,7 +98,7 @@ func TestReverseConditional(t *testing.T) {
 		{2000, []interval{{1952, 1952}, {2000, 2000}}},
 		{2048, []interval{{2048, 2048}}},
 	} {
-		reverse := cmd.Reverse([]interval{{tc.output, tc.output}})
+		reverse := cmd.reverse([]interval{{tc.output, tc.output}})
 		if !slices.Equal(reverse, tc.want) {
 			t.Errorf("reverse(%d) = %v, expected %v", tc.output, reverse, tc.want)
 		}
@@ -92,9 +107,12 @@ func TestReverseConditional(t *testing.T) {
 
 func TestForward(t *testing.T) {
 	acc := 412
-	cmds := parse(inp)
+	cmds, err := parse(inp)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
 	for _, cmd := range cmds {
-		acc = cmd.Apply(acc)
+		acc = cmd.apply(acc)
 	}
 	if acc != 2026 {
 		t.Errorf("forward apply = %d, expected %d", acc, 2026)
