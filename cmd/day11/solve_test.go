@@ -1,7 +1,9 @@
 package main
 
 import (
-	"maps"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -35,13 +37,28 @@ func TestSolve(t *testing.T) {
 	}
 }
 
+func TestSolveLargeRange(t *testing.T) {
+	commands := make([]string, 30)
+	first := 2026
+	for i := len(commands) - 1; i >= 0; i-- {
+		commands[i] = fmt.Sprintf("acc = %d - acc if acc < %d", 2*first-1, first)
+		first -= 2026 - first + 1
+	}
+	_, got, err := solve(strings.Join(commands, "\n"))
+	if err != nil {
+		t.Fatalf("solve: %v", err)
+	}
+	if want := 1 << len(commands); got != want {
+		t.Errorf("solveB = %d, expected %d", got, want)
+	}
+}
+
 func TestReverse(t *testing.T) {
 	line := "acc = acc + 48 if acc < 2000"
 	cmd := parseSingle(line)
-	reverse := map[int]bool{2026: true}
-	cmd.Reverse(&reverse)
-	want := map[int]bool{2026 - 48: true, 2026: true}
-	if !maps.Equal(reverse, want) {
+	reverse := cmd.Reverse([]interval{{2026, 2026}})
+	want := []interval{{2026 - 48, 2026 - 48}, {2026, 2026}}
+	if !slices.Equal(reverse, want) {
 		t.Errorf("reverse(2026) = %v, expected %v", reverse, want)
 	}
 }
@@ -49,10 +66,9 @@ func TestReverse(t *testing.T) {
 func TestReverse2(t *testing.T) {
 	line := "acc = 3000 - acc if acc < 2000"
 	cmd := parseSingle(line)
-	reverse := map[int]bool{2026: true}
-	cmd.Reverse(&reverse)
-	want := map[int]bool{3000 - 2026: true, 2026: true}
-	if !maps.Equal(reverse, want) {
+	reverse := cmd.Reverse([]interval{{2026, 2026}})
+	want := []interval{{3000 - 2026, 3000 - 2026}, {2026, 2026}}
+	if !slices.Equal(reverse, want) {
 		t.Errorf("reverse(2026) = %v, expected %v", reverse, want)
 	}
 }
@@ -61,15 +77,14 @@ func TestReverseConditional(t *testing.T) {
 	cmd := parseSingle("acc = acc + 48 if acc < 2000")
 	for _, tc := range []struct {
 		output int
-		want   map[int]bool
+		want   []interval
 	}{
-		{1999, map[int]bool{1951: true}},
-		{2000, map[int]bool{1952: true, 2000: true}},
-		{2048, map[int]bool{2048: true}},
+		{1999, []interval{{1951, 1951}}},
+		{2000, []interval{{1952, 1952}, {2000, 2000}}},
+		{2048, []interval{{2048, 2048}}},
 	} {
-		reverse := map[int]bool{tc.output: true}
-		cmd.Reverse(&reverse)
-		if !maps.Equal(reverse, tc.want) {
+		reverse := cmd.Reverse([]interval{{tc.output, tc.output}})
+		if !slices.Equal(reverse, tc.want) {
 			t.Errorf("reverse(%d) = %v, expected %v", tc.output, reverse, tc.want)
 		}
 	}

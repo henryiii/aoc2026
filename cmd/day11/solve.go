@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,23 +52,70 @@ func (c Cmd) Apply(acc int) int {
 	return acc
 }
 
-func (c Cmd) Reverse(reverse *map[int]bool) {
-	newReverse := map[int]bool{}
-	for acc := range *reverse {
-		var stdVal int
-		if c.Add {
-			stdVal = acc - c.Value
-		} else {
-			stdVal = c.Value - acc
+type interval struct {
+	first int
+	last  int
+}
+
+func appendIntersection(intervals []interval, a, b interval) []interval {
+	first, last := max(a.first, b.first), min(a.last, b.last)
+	if first <= last {
+		return append(intervals, interval{first, last})
+	}
+	return intervals
+}
+
+func (c Cmd) Reverse(outputs []interval) []interval {
+	applied := interval{math.MinInt, math.MaxInt}
+	skipped := interval{1, 0}
+	switch condition := c.If.(type) {
+	case Less:
+		skipped = interval{condition.Amount, math.MaxInt}
+		applied = interval{1, 0}
+		if condition.Amount > math.MinInt {
+			applied = interval{math.MinInt, condition.Amount - 1}
 		}
-		if !c.If.Condition(acc) {
-			newReverse[acc] = true
-		}
-		if c.If.Condition(stdVal) {
-			newReverse[stdVal] = true
+	case Greater:
+		skipped = interval{math.MinInt, condition.Amount}
+		applied = interval{1, 0}
+		if condition.Amount < math.MaxInt {
+			applied = interval{condition.Amount + 1, math.MaxInt}
 		}
 	}
-	*reverse = newReverse
+
+	inputs := make([]interval, 0, len(outputs))
+	for _, output := range outputs {
+		inputs = appendIntersection(inputs, output, skipped)
+		var first, last int
+		if c.Add {
+			first, last = output.first-c.Value, output.last-c.Value
+		} else {
+			first, last = c.Value-output.last, c.Value-output.first
+		}
+		if first <= last {
+			inputs = appendIntersection(inputs, interval{first, last}, applied)
+		} else {
+			// The inverse wraps across the integer limits.
+			inputs = appendIntersection(inputs, interval{math.MinInt, last}, applied)
+			inputs = appendIntersection(inputs, interval{first, math.MaxInt}, applied)
+		}
+	}
+
+	slices.SortFunc(inputs, func(a, b interval) int {
+		return cmp.Compare(a.first, b.first)
+	})
+	merged := inputs[:0]
+	for _, current := range inputs {
+		if len(merged) > 0 {
+			last := &merged[len(merged)-1]
+			if current.first <= last.last || current.first == last.last+1 {
+				last.last = max(last.last, current.last)
+				continue
+			}
+		}
+		merged = append(merged, current)
+	}
+	return merged
 }
 
 func parseSingle(input string) Cmd {
@@ -107,12 +156,17 @@ func solve(input string) (int, int, error) {
 		acc = cmd.Apply(acc)
 	}
 
-	reverse := map[int]bool{2026: true}
-	for i, cmd := range slices.Backward(cmds) {
-		fmt.Printf("(%d/%d) Reversing with initial map: %v", i+1, len(cmds), len(reverse))
-		cmd.Reverse(&reverse)
-		fmt.Printf(" -> %v\n", len(reverse))
+	reverse := []interval{{2026, 2026}}
+	for _, cmd := range slices.Backward(cmds) {
+		reverse = cmd.Reverse(reverse)
 	}
-	fmt.Printf("%v\n", reverse)
-	return acc, len(reverse), nil
+	count := 0
+	for _, r := range reverse {
+		width := uint(r.last) - uint(r.first)
+		if width >= uint(math.MaxInt-count) {
+			return acc, 0, fmt.Errorf("part two count exceeds int range")
+		}
+		count += int(width) + 1
+	}
+	return acc, count, nil
 }
