@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -13,10 +12,6 @@ type Room struct {
 	Mundane   aoc.Grid[bool]
 }
 
-func (r Room) String() string {
-	return fmt.Sprintf("Recursive:\n%vMundane:\n%v", r.Recursive, r.Mundane)
-}
-
 func parseLines(input string) map[byte]Room {
 	var blocks []string
 	for b := range strings.SplitSeq(input, "\n\n") {
@@ -24,7 +19,7 @@ func parseLines(input string) map[byte]Room {
 			blocks = append(blocks, b)
 		}
 	}
-	var rooms = make(map[byte]Room)
+	rooms := map[byte]Room{}
 	for chunk := range slices.Chunk(blocks, 3) {
 		name := chunk[0][6]
 		rooms[name] = Room{
@@ -35,73 +30,25 @@ func parseLines(input string) map[byte]Room {
 	return rooms
 }
 
-// costs returns the symmetric cost between the room's four side midpoints,
-// indexed in aoc.Dirs4 order (Up, Right, Down, Left). Unreachable pairs are 0.
-func costs(room Room) aoc.Grid[int] {
-	rows := len(room.Mundane)
-	cols := len(room.Mundane[0])
-	sides := [4]aoc.Point{
-		{Row: 0, Col: (cols - 1) / 2},
-		{Row: (rows - 1) / 2, Col: cols - 1},
-		{Row: rows - 1, Col: (cols - 1) / 2},
-		{Row: (rows - 1) / 2, Col: 0},
-	}
-	open := func(b bool) bool { return b }
-	var cost = aoc.NewGrid[int](4, 4)
-	for i, s := range sides[:3] {
-		dist := room.Mundane.Distances([]aoc.Point{s}, open)
-		for j := i + 1; j < len(sides); j++ {
-			if d, ok := dist[sides[j]]; ok {
-				cost.Set(aoc.Point{Row: i, Col: j}, d+1)
-				cost.Set(aoc.Point{Row: j, Col: i}, d+1)
-			}
-		}
-	}
-	return cost
+// Costs holds the cost between the four side doors of a room, indexed in
+// aoc.Dirs4 order (Up, Right, Down, Left). Unreachable pairs are 0.
+type Costs [4][4]int
+
+// sideDoor returns the midpoint of a side of an n×n grid.
+func sideDoor(n, side int) aoc.Point {
+	mid := aoc.Point{Row: n / 2, Col: n / 2}
+	return mid.Add(aoc.Dirs4[side].Scale(n / 2))
 }
 
-// expand returns the full open/wall grid of room name at the given level.
-// Level 0 is the Mundane grid; level k places the level k-1 grid of each
-// Recursive cell in that cell's position. Size is n^(level+1) on a side.
-// This won't run on the full problem as it grows exponentially with the level.
-func expand(rooms map[byte]Room, name byte, level int) aoc.Grid[bool] {
-	room := rooms[name]
-	if level == 0 {
-		return room.Mundane
-	}
-	children := map[byte]aoc.Grid[bool]{}
-	var out aoc.Grid[bool]
-	for p, c := range room.Recursive.All() {
-		sub, ok := children[c]
-		if !ok {
-			sub = expand(rooms, c, level-1)
-			children[c] = sub
-		}
-		if out == nil {
-			out = aoc.NewGrid[bool](len(room.Recursive)*len(sub), len(room.Recursive[0])*len(sub[0]))
-		}
-		for r, row := range sub {
-			copy(out[p.Row*len(sub)+r][p.Col*len(row):], row)
-		}
-	}
-	return out
-}
-
-// Runs on an expanded grid to compute all possible costs
-func expandedCosts(grid aoc.Grid[bool]) aoc.Grid[int] {
-	doors := []int{}
-	for r := range grid {
-		if grid[r][0] {
-			doors = append(doors, r)
-		}
-	}
-	cost := aoc.NewGrid[int](len(doors), len(doors))
+// costs counts the cells on the shortest path between each pair of side doors.
+func costs(grid aoc.Grid[bool]) Costs {
 	open := func(b bool) bool { return b }
-	for i, d := range doors {
-		dist := grid.Distances([]aoc.Point{{Row: d, Col: 0}}, open)
-		for j, dd := range doors {
-			if d, ok := dist[aoc.Point{Row: dd, Col: len(grid[0]) - 1}]; ok {
-				cost.Set(aoc.Point{Row: i, Col: j}, d)
+	var cost Costs
+	for i := range 4 {
+		dist := grid.Distances([]aoc.Point{sideDoor(len(grid), i)}, open)
+		for j := range 4 {
+			if d, ok := dist[sideDoor(len(grid), j)]; ok && i != j {
+				cost[i][j] = d + 1
 			}
 		}
 	}
@@ -113,81 +60,55 @@ type door struct {
 	side int // index into aoc.Dirs4
 }
 
-// The outer door on a side is that side's door on the middle cell.
-func outerDoor(layout aoc.Grid[byte], side int) door {
-	mid := aoc.Point{Row: len(layout) / 2, Col: len(layout[0]) / 2}
-	return door{cell: mid.Add(aoc.Dirs4[side].Scale(len(layout) / 2)), side: side}
-}
-
-// neighbors returns the edges out of d, for aoc.Dijkstra.
-func neighbors(layout aoc.Grid[byte], child func(byte) aoc.Grid[int], d door) map[door]int {
-	out := map[door]int{}
-	// Through this cell, to its other doors.
-	sum := child(layout.Get(d.cell))
-	for s := range 4 {
-		if w := sum.Get(aoc.Point{Row: d.side, Col: s}); s != d.side && w > 0 {
-			out[door{d.cell, s}] = w
-		}
-	}
-	// Across the shared edge, to the opposite door of the next cell.
-	if next := d.cell.Add(aoc.Dirs4[d.side]); layout.InBounds(next) {
-		out[door{next, (d.side + 2) % 4}] = 0
-	}
-	return out
-}
-
-// This assumes that middle doors are required (which is shown true on a few levels with expandedCosts)
-func compose(layout aoc.Grid[byte], child func(byte) aoc.Grid[int]) aoc.Grid[int] {
-	next := func(d door) map[door]int { return neighbors(layout, child, d) }
-	cost := aoc.NewGrid[int](4, 4)
-	for i := range 3 {
-		dist := aoc.Dijkstra([]door{outerDoor(layout, i)}, next)
-		for j := i + 1; j < 4; j++ {
-			if d, ok := dist[outerDoor(layout, j)]; ok {
-				cost.Set(aoc.Point{Row: i, Col: j}, d)
-				cost.Set(aoc.Point{Row: j, Col: i}, d)
+// compose returns the costs of a room from the costs of the rooms in its
+// layout. It assumes that paths go from cell to cell only through side doors
+// (the tests check this against the expanded grid).
+func compose(layout aoc.Grid[byte], child map[byte]Costs) Costs {
+	next := func(d door) map[door]int {
+		out := map[door]int{}
+		// Through this cell, to its other doors.
+		for side, w := range child[layout.Get(d.cell)][d.side] {
+			if w > 0 {
+				out[door{d.cell, side}] = w
 			}
+		}
+		// Across the shared edge, to the opposite door of the next cell.
+		if cell := d.cell.Add(aoc.Dirs4[d.side]); layout.InBounds(cell) {
+			out[door{cell, (d.side + 2) % 4}] = 0
+		}
+		return out
+	}
+	outer := func(side int) door { return door{sideDoor(len(layout), side), side} }
+	var cost Costs
+	// Costs are symmetric, thus the last side needs no search.
+	for i := range 3 {
+		dist := aoc.Dijkstra([]door{outer(i)}, next)
+		for j := i + 1; j < 4; j++ {
+			cost[i][j] = dist[outer(j)]
+			cost[j][i] = cost[i][j]
 		}
 	}
 	return cost
 }
 
-type key struct {
-	name  byte
-	level int
-}
-
-type solver struct {
-	rooms map[byte]Room
-	memo  map[key]aoc.Grid[int]
-}
-
-func newSolver(rooms map[byte]Room) *solver {
-	return &solver{rooms: rooms, memo: map[key]aoc.Grid[int]{}}
-}
-
-// summary returns the 4×4 side-to-side costs of room name expanded to level.
-// The returned grid is cached: do not change it.
-func (s *solver) summary(name byte, level int) aoc.Grid[int] {
-	k := key{name, level}
-	if v, ok := s.memo[k]; ok {
-		return v
+// summaries returns the costs of each room expanded to the given level.
+func summaries(rooms map[byte]Room, level int) map[byte]Costs {
+	sums := map[byte]Costs{}
+	for name, room := range rooms {
+		sums[name] = costs(room.Mundane)
 	}
-	var v aoc.Grid[int]
-	if level == 0 {
-		v = costs(s.rooms[name])
-	} else {
-		v = compose(s.rooms[name].Recursive, func(c byte) aoc.Grid[int] {
-			return s.summary(c, level-1)
-		})
+	for range level {
+		next := map[byte]Costs{}
+		for name, room := range rooms {
+			next[name] = compose(room.Recursive, sums)
+		}
+		sums = next
 	}
-	s.memo[k] = v
-	return v
+	return sums
 }
 
 func solve(input string) (int, int, error) {
 	rooms := parseLines(input)
-	costs := newSolver(rooms).summary('T', 9)
 	left, right := 3, 1 // indices in aoc.Dirs4
-	return costs.Get(aoc.Point{Row: left, Col: right}) - 1, 0, nil
+	return summaries(rooms, 9)['T'][left][right] - 1, 0, nil
 }

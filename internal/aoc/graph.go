@@ -34,7 +34,8 @@ func Dijkstra[N comparable](sources []N, neighbors func(N) map[N]int) map[N]int 
 			continue // stale entry
 		}
 		for next, w := range neighbors(cur.node) {
-			if d := cur.dist + w; func() bool { old, ok := dist[next]; return !ok || d < old }() {
+			d := cur.dist + w
+			if old, ok := dist[next]; !ok || d < old {
 				dist[next] = d
 				heap.Push(q, item[N]{next, d})
 			}
