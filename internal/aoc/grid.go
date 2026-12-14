@@ -62,6 +62,18 @@ func NewGrid[T comparable](rows, cols int) Grid[T] {
 	return g
 }
 
+// Map returns a grid of the same shape with f applied to each cell.
+func Map[T, U comparable](g Grid[T], f func(T) U) Grid[U] {
+	out := make(Grid[U], len(g))
+	for r, row := range g {
+		out[r] = make([]U, len(row))
+		for c, v := range row {
+			out[r][c] = f(v)
+		}
+	}
+	return out
+}
+
 func (g Grid[T]) Copy() Grid[T] {
 	copied := make(Grid[T], len(g))
 	for i, row := range g {
@@ -75,13 +87,23 @@ func (g Grid[T]) InBounds(p Point) bool {
 		p.Col >= 0 && p.Col < len(g[p.Row])
 }
 
-// String prints byte rows as text and other rows with fmt.
+// String prints byte rows as text, bool rows as . (true) and # (false),
+// and other rows with fmt.
 func (g Grid[T]) String() string {
 	var sb strings.Builder
 	for _, row := range g {
-		if b, ok := any(row).([]byte); ok {
-			sb.Write(b)
-		} else {
+		switch row := any(row).(type) {
+		case []byte:
+			sb.Write(row)
+		case []bool:
+			for _, v := range row {
+				if v {
+					sb.WriteByte('.')
+				} else {
+					sb.WriteByte('#')
+				}
+			}
+		default:
 			fmt.Fprint(&sb, row)
 		}
 		sb.WriteByte('\n')
